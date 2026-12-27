@@ -47,7 +47,7 @@ TWNS це неофіційний Twitch-клієнт для Nintendo Switch (hom
 - меню повідомлення та картка користувача
 - правила каналу
 
-**Бали й нагороди** (потрібен другий вхід, через офіційний застосунок Twitch для телевізора)
+**Бали й нагороди**
 
 - баланс і отримання нагород, зокрема з текстом
 - автоматичне забирання бонусної скриньки
@@ -57,7 +57,7 @@ TWNS це неофіційний Twitch-клієнт для Nintendo Switch (hom
 
 - Головна, Підписки, Огляд, Пошук, сторінки категорій і каналів
 - ряд стрімів вибраною мовою
-- кнопка «Стежити» на сторінці каналу (потрібен той самий другий вхід)
+- кнопка «Стежити» на сторінці каналу
 - пошук із підказками під час писання
 - сортування трансляцій, зокрема за вашими переглядами
 - фільтр трансляцій за тегами: утримуйте картку, щоб приховати її теги
@@ -162,7 +162,7 @@ TWNS was built for the touchscreen and a detached Joy-Con first (a pointer that 
 - message menu and user card
 - channel rules
 
-**Channel points and rewards** (needs a second sign-in, through Twitch's official TV app)
+**Channel points and rewards**
 
 - balance and redeeming rewards, including ones with text
 - automatic bonus chest claim
@@ -172,7 +172,7 @@ TWNS was built for the touchscreen and a detached Joy-Con first (a pointer that 
 
 - Home, Following, Browse, Search, category and channel pages
 - a row of streams in the language you choose
-- a Follow button on channel pages (needs the same second sign-in)
+- a Follow button on channel pages
 - search suggestions as you type
 - stream sorting, including by what you watch
 - tag filter: hold a card to hide its tags
