@@ -20,7 +20,6 @@ TWNS це неофіційний Twitch-клієнт для Nintendo Switch (hom
 - низька та звичайна затримка, як у вебверсії Twitch
 - перемотка прямого ефіру, якщо стример зберігає запис
 - перехід за рейдом на інший канал
-- перезапуск стріму, повторні спроби після обриву
 - окремі налаштування чату, якості, звуку та Joy-Con для ручного режиму й док-станції
 
 **Від'єднаний Joy-Con**
@@ -48,7 +47,7 @@ TWNS це неофіційний Twitch-клієнт для Nintendo Switch (hom
 - меню повідомлення та картка користувача
 - правила каналу
 
-**Бали й нагороди** (потрібен другий, телевізійний вхід)
+**Бали й нагороди** (потрібен другий вхід, через офіційний застосунок Twitch для телевізора)
 
 - баланс і отримання нагород, зокрема з текстом
 - автоматичне забирання бонусної скриньки
@@ -56,9 +55,9 @@ TWNS це неофіційний Twitch-клієнт для Nintendo Switch (hom
 
 **Пошук і навігація**
 
-- Головна, Підписки, Огляд, Пошук, сторінки категорій і каналів; списки гортаються до кінця
+- Головна, Підписки, Огляд, Пошук, сторінки категорій і каналів
 - ряд стрімів вибраною мовою
-- кнопка «Стежити» на сторінці каналу (потрібен телевізійний вхід)
+- кнопка «Стежити» на сторінці каналу (потрібен той самий другий вхід)
 - пошук із підказками під час писання
 - сортування трансляцій, зокрема за вашими переглядами
 - фільтр трансляцій за тегами: утримуйте картку, щоб приховати її теги
@@ -70,6 +69,13 @@ TWNS це неофіційний Twitch-клієнт для Nintendo Switch (hom
 - підказки кнопок, сторінка «Керування», коротке навчання
 - вхід кодом або QR-кодом
 - оновлення з самої програми
+
+### Відомі проблеми
+
+- TWNS не перевіряє сертифікати серверів, з якими з'єднується. У чужій мережі хтось міг би перехопити з'єднання й отримати доступ до вашого входу у Twitch або підмінити оновлення. Користуйтеся програмою лише в мережах, яким довіряєте: вдома або через точку доступу власного телефона, а не через відкритий Wi-Fi.
+- Зрідка мережеві служби консолі збоять, і відео чи чат зупиняються. Якщо не допоможе вийти з плеєра й відкрити стрім знову, перезапустіть консоль.
+
+Ми працюємо над цим. Про інші проблеми пишіть в [Issues](https://github.com/vanchyk-i/TWNS/issues).
 
 ### Вимоги
 
@@ -91,10 +97,6 @@ TWNS це неофіційний Twitch-клієнт для Nintendo Switch (hom
 
 Під час запуску TWNS перевіряє, чи є нова версія, і пропонує оновитися. Перевірити вручну: «Опції», «Про програму». Можна також замінити `TWNS.nro` на картці, налаштування збережуться.
 
-### Автори
-
-[vanchyk-i](https://github.com/vanchyk-i): задум, рішення, перевірка на консолі. Claude (Anthropic): код.
-
 ### Ліцензії та подяки
 
 Код TWNS поширюється за ліцензією [GPL-3.0](LICENSE). Це означає, що програму можна вільно використовувати, змінювати й поширювати. Хто поширює її чи свою змінену версію, мусить відкрити її код під тією самою ліцензією. Гарантій немає.
@@ -115,13 +117,6 @@ TWNS це неофіційний Twitch-клієнт для Nintendo Switch (hom
 
 TWNS не пов'язаний з Twitch чи Nintendo і не схвалений ними. Twitch є торговою маркою Twitch Interactive, Inc. Частина функцій використовує внутрішній API Twitch, тому вони можуть перестати працювати без попередження.
 
-### Відомі проблеми
-
-- TWNS не перевіряє сертифікати серверів, з якими з'єднується. У чужій мережі хтось міг би перехопити з'єднання й отримати доступ до вашого входу у Twitch або підмінити оновлення. Користуйтеся програмою лише в мережах, яким довіряєте: вдома або через точку доступу власного телефона, а не через відкритий Wi-Fi.
-- Зрідка мережеві служби консолі збоять, і відео чи чат зупиняються. Якщо не допоможе вийти з плеєра й відкрити стрім знову, перезапустіть консоль.
-
-Ми працюємо над цим. Про інші проблеми пишіть в [Issues](https://github.com/vanchyk-i/TWNS/issues).
-
 ## English
 
 TWNS is an unofficial Twitch client for Nintendo Switch homebrew with a TV-style interface. The interface is in Ukrainian or English.
@@ -140,7 +135,6 @@ TWNS was built for the touchscreen and a detached Joy-Con first (a pointer that 
 - low and normal latency, like on the Twitch website
 - rewinding a live stream when the streamer saves recordings
 - following a raid to another channel
-- stream restart, automatic retries after a dropped connection
 - separate chat, quality, sound and Joy-Con settings for handheld and docked mode
 
 **Detached Joy-Con**
@@ -168,7 +162,7 @@ TWNS was built for the touchscreen and a detached Joy-Con first (a pointer that 
 - message menu and user card
 - channel rules
 
-**Channel points and rewards** (needs a second, TV sign-in)
+**Channel points and rewards** (needs a second sign-in, through Twitch's official TV app)
 
 - balance and redeeming rewards, including ones with text
 - automatic bonus chest claim
@@ -176,9 +170,9 @@ TWNS was built for the touchscreen and a detached Joy-Con first (a pointer that 
 
 **Finding streams**
 
-- Home, Following, Browse, Search, category and channel pages; lists scroll to their very end
+- Home, Following, Browse, Search, category and channel pages
 - a row of streams in the language you choose
-- a Follow button on channel pages (needs the TV sign-in)
+- a Follow button on channel pages (needs the same second sign-in)
 - search suggestions as you type
 - stream sorting, including by what you watch
 - tag filter: hold a card to hide its tags
@@ -190,6 +184,13 @@ TWNS was built for the touchscreen and a detached Joy-Con first (a pointer that 
 - button hints, a Controls page, a short tutorial
 - sign-in with a code or a QR code
 - updates from inside the app
+
+### Known issues
+
+- TWNS does not verify the certificates of the servers it connects to. On someone else's network, a person could intercept the connection and get access to your Twitch sign-in or replace an update. Use the app only on networks you trust: at home or through your own phone's hotspot, not on public Wi-Fi.
+- The console's network services occasionally fail, and the video or chat stops. If leaving the player and opening the stream again does not help, restart the console.
+
+We are working on both. Report other problems in [Issues](https://github.com/vanchyk-i/TWNS/issues).
 
 ### Requirements
 
@@ -211,10 +212,6 @@ Settings and the sign-in are stored in `/config/TWNS` on the card.
 
 TWNS checks for a new version at startup and offers to install it. To check yourself, open Options, About. You can also replace `TWNS.nro` on the card; your settings stay.
 
-### Authors
-
-[vanchyk-i](https://github.com/vanchyk-i): idea, decisions, testing on the console. Claude (Anthropic): code.
-
 ### Licences and credits
 
 TWNS is distributed under [GPL-3.0](LICENSE). You may use, change and share it freely. Anyone who shares it or a changed version must publish the source under the same licence. There is no warranty.
@@ -234,10 +231,3 @@ TWNS is distributed under [GPL-3.0](LICENSE). You may use, change and share it f
 ### Disclaimer
 
 TWNS is not affiliated with or endorsed by Twitch or Nintendo. Twitch is a trademark of Twitch Interactive, Inc. Some features use Twitch's internal API, so they can stop working without notice.
-
-### Known issues
-
-- TWNS does not verify the certificates of the servers it connects to. On someone else's network, a person could intercept the connection and get access to your Twitch sign-in or replace an update. Use the app only on networks you trust: at home or through your own phone's hotspot, not on public Wi-Fi.
-- The console's network services occasionally fail, and the video or chat stops. If leaving the player and opening the stream again does not help, restart the console.
-
-We are working on both. Report other problems in [Issues](https://github.com/vanchyk-i/TWNS/issues).
