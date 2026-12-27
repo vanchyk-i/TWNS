@@ -1,0 +1,13 @@
+--- a/filters/f_lavfi.c	2026-12-19 18:35:51.736160231 +0000
++++ b/filters/f_lavfi.c	2026-12-19 18:35:51.780206099 +0000
+@@ -261,6 +261,10 @@
+ 
+     c->graph = avfilter_graph_alloc();
+     MP_HANDLE_OOM(c->graph);
++    // TWNS: one thread per graph. Every --af entry is a graph of its own, and by
++    // default each starts a pool of CPU-count threads: with ~25 audio filters that
++    // used up the process's 96 threads, so mpv's audio thread could not start.
++    c->graph->nb_threads = 1;
+ 
+     if (mp_set_avopts(c->log, c->graph, c->graph_opts) < 0)
+         goto error;

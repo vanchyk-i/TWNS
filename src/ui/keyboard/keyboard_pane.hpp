@@ -1,0 +1,116 @@
+#pragma once
+
+#include "ui/emote_catalog.hpp"
+#include "ui/hint_strip.hpp"
+#include "ui/keyboard/edit_buffer.hpp"
+#include "ui/keyboard/key_grid.hpp"
+
+#include <borealis.hpp>
+
+#include <functional>
+#include <memory>
+#include <string>
+
+namespace twns {
+
+class EmotePicker;
+class HeaderButton;
+class RewardsButton;
+class TextField;
+
+/// The on-screen keyboard with its header and text field: 70 % of the screen; what lies
+/// beside it is up to the owner (keyboard.hpp has a ready screen).
+/// Buttons: B back, «+» submit, Y erase, L / R and ZL / ZR the cursor, «−» the other
+/// side of the screen, X the list beside the keyboard.
+class KeyboardPane : public brls::Box {
+public:
+    static constexpr float WIDTH = 896;
+    static constexpr float SIDE_WIDTH = 1280 - WIDTH;
+
+    struct Options {
+        std::string title;
+        std::string hint;   // grey, while the field is empty
+        std::string text;
+        size_t maxLength = 500;
+        KeyGrid::SubmitIcon submitIcon = KeyGrid::SubmitIcon::Send;
+        std::shared_ptr<EmoteCatalog> emotes;  // null: no emotes and no «paste»
+        bool openEmotes = false;
+        std::function<void(const std::string&)> onSubmit;
+        /// Close the keyboard; the text has been given up. Never called from inside a
+        /// touch or a button's handler.
+        std::function<void()> onClose;
+        std::function<void()> onMove;
+        std::function<void()> onRewards;  // null: no button for the channel's rewards
+        /// Closes what lies over the keys (B and «+» do that first); false: nothing did.
+        std::function<bool()> uncover;
+        std::function<void()> onSide;  // X
+        std::string sideName;          // what X goes to, for the button hints ("" = a list)
+        /// The text or the cursor changed.
+        std::function<void(const std::string&)> onChange;
+    };
+
+    explicit KeyboardPane(Options options);
+    ~KeyboardPane() override;
+
+    /// Another purpose for the open keyboard (e.g. a reply); the text stays. `onCancel`:
+    /// a cross after the title gives that purpose up (never called inside its own tap).
+    void setTitle(const std::string& title, const std::string& hint = "", std::function<void()> onCancel = nullptr);
+    /// The pane is on the left of the screen: the header is mirrored, the title stays
+    /// next to what lies beside the keyboard.
+    void setMirrored(bool on);
+    void setMaxLength(size_t length);
+    void setText(const std::string& text);
+    std::string text() const { return buffer.text(); }
+    /// The emote name being typed after a colon ("" if none), and the emote picked for it.
+    std::string colonName() const { return buffer.colonName(); }
+    void completeColon(const EmoteCatalog::Emote& emote);
+    void showEmotes(bool on);
+    void focusKeys();
+    /// Something was copied: the paste button lights up at once.
+    void clipboardChanged();
+    /// The rewards button turns green: there is something to take.
+    void setRewardsLit(bool lit);
+    /// B, Y and «+» pressed while something beside the keyboard has the focus. The keys take
+    /// it back; with a pointing Joy-Con, whose focus is only where it points, the button
+    /// does what it does on the keys.
+    void pressedBeside(brls::ControllerButton button);
+    brls::View* getDefaultFocus() override;
+
+private:
+    void changed();
+    void space();
+    void updatePaste();
+    void submit();
+    void leave(bool byTouch);
+    void goBack();
+    bool uncovered();  // something lay over the keys and is closed now
+    void paste();
+    EditBuffer::Lookup lookup() const;
+    std::vector<hint_strip::Hint> buttonHints() const;
+
+    Options options;
+    EditBuffer buffer;
+    int shownVersion = -1;
+    /// Up from the keys: the paste button or the cross, whichever is there.
+    bool focusAbove(float x);
+    bool focusTop(float x);
+    void focusBelow(float x);
+    bool canPaste() const;
+    brls::Box* titleRow;
+    brls::Label* title;
+    brls::Box* cancel;
+    std::function<void()> onCancel;
+    HeaderButton* closeButton;
+    HeaderButton* moveButton;
+    RewardsButton* rewardsButton = nullptr;
+    brls::Label* counter;
+    TextField* field;
+    brls::Box* pasteButton = nullptr;
+    KeyGrid* keys;
+    EmotePicker* picker = nullptr;
+    bool mirrored = false;  // setMirrored()
+    brls::Time leaveAsked = 0;
+    AliveToken alive = makeAlive();
+};
+
+}  // namespace twns

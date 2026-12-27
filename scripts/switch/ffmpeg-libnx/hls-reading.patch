@@ -1,0 +1,127 @@
+diff --git a/libavformat/hls.c b/libavformat/hls.c
+index 62473a1..c79ee07 100644
+--- a/libavformat/hls.c
++++ b/libavformat/hls.c
+@@ -1630,6 +1630,10 @@ reload:
+ 
+         return ret;
+     }
++    /* TWNS: what is left of the piece is lost, and the picture breaks. */
++    if (ret != AVERROR_EOF)
++        av_log(v->parent, AV_LOG_WARNING, "Segment %"PRId64" broke off after %"PRId64" bytes: %s\n",
++               v->cur_seq_no, v->cur_seg_offset, av_err2str(ret));
+     if (c->http_persistent &&
+         seg->key_type == KEY_NONE && av_strstart(seg->url, "http", NULL)) {
+         v->input_read_done = 1;
+@@ -2460,7 +2464,10 @@ static int hls_read_seek(AVFormatContext *s, int stream_index,
+     duration = s->duration == AV_NOPTS_VALUE ?
+                0 : s->duration;
+ 
+-    if (0 < duration && duration < seek_timestamp - first_timestamp)
++    /* TWNS: the recording of a running broadcast grows after it was opened;
++     * find_timestamp_in_playlist() below knows its length now. */
++    if (0 < duration && duration < seek_timestamp - first_timestamp &&
++        c->variants[0]->playlists[0]->type != PLS_TYPE_EVENT)
+         return AVERROR(EIO);
+ 
+     /* find the playlist with the specified stream */
+@@ -2476,8 +2483,15 @@ static int hls_read_seek(AVFormatContext *s, int stream_index,
+     }
+     /* check if the timestamp is valid for the playlist with the
+      * specified stream index */
+-    if (!seek_pls || !find_timestamp_in_playlist(c, seek_pls, seek_timestamp, &seq_no, &seg_start_ts))
++    if (!seek_pls)
+         return AVERROR(EIO);
++    if (!find_timestamp_in_playlist(c, seek_pls, seek_timestamp, &seq_no, &seg_start_ts)) {
++        /* TWNS: it may have grown since it was last read. */
++        if (seek_pls->finished || seek_pls->type != PLS_TYPE_EVENT ||
++            parse_playlist(c, seek_pls->url, seek_pls, NULL) < 0 ||
++            !find_timestamp_in_playlist(c, seek_pls, seek_timestamp, &seq_no, &seg_start_ts))
++            return AVERROR(EIO);
++    }
+ 
+     if (s->streams[stream_index]->codecpar->codec_type == AVMEDIA_TYPE_VIDEO &&
+         flags & AVSEEK_FLAG_BACKWARD && !(flags & AVSEEK_FLAG_ANY)) {
+diff --git a/libavformat/tcp.c b/libavformat/tcp.c
+index 755e3af..d4bca0b 100644
+--- a/libavformat/tcp.c
++++ b/libavformat/tcp.c
+@@ -21,6 +21,7 @@
+ #include "avformat.h"
+ #include "libavutil/avassert.h"
+ #include "libavutil/mem.h"
++#include "libavutil/mem.h"
+ #include "libavutil/parseutils.h"
+ #include "libavutil/opt.h"
+ #include "libavutil/time.h"
+@@ -42,6 +43,7 @@ typedef struct TCPContext {
+     int rw_timeout;
+     int listen_timeout;
+     int recv_buffer_size;
++    uint8_t *spare;     ///< TWNS: memory for tcp_read_refused()
+     int send_buffer_size;
+     int tcp_nodelay;
+ #if !HAVE_WINSOCK2_H
+@@ -283,6 +285,40 @@ static int tcp_accept(URLContext *s, URLContext **c)
+     return 0;
+ }
+ 
++/* TWNS: the console sometimes refuses the caller's memory (EFAULT), and hls then
++ * drops the rest of the piece. Such a read is made again for up to a second, into whole pages. */
++static int tcp_read_refused(URLContext *h, uint8_t *buf, int size)
++{
++    enum { PAGE = 4096, SPARE_PAGES = 4, PATIENCE_US = 1000000, PAUSE_US = 2000 };
++    TCPContext *s = h->priv_data;
++    const int64_t since = av_gettime_relative();
++    uint8_t *pages;
++    int ret, times = 1;
++
++    if (!s->spare && !(s->spare = av_malloc((SPARE_PAGES + 1) * PAGE)))
++        return AVERROR(ENOMEM);
++    pages = (uint8_t *)FFALIGN((uintptr_t)s->spare, PAGE);
++    do {
++        if (ff_check_interrupt(&h->interrupt_callback))
++            return AVERROR_EXIT;
++        ret = recv(s->fd, pages, FFMIN(size, SPARE_PAGES * PAGE), 0);
++        if (ret >= 0) {
++            av_log(h, AV_LOG_WARNING, "reading %d bytes was refused (EFAULT) %d times, then %d came\n", size, times, ret);
++            if (!ret)
++                return AVERROR_EOF;
++            memcpy(buf, pages, ret);
++            return ret;
++        }
++        ret = ff_neterrno();
++        if (ret != AVERROR(EFAULT))
++            return ret;
++        times++;
++        av_usleep(PAUSE_US);
++    } while (av_gettime_relative() - since < PATIENCE_US);
++    av_log(h, AV_LOG_ERROR, "reading %d bytes was refused (EFAULT) %d times, given up\n", size, times);
++    return ret;
++}
++
+ static int tcp_read(URLContext *h, uint8_t *buf, int size)
+ {
+     TCPContext *s = h->priv_data;
+@@ -296,7 +332,12 @@ static int tcp_read(URLContext *h, uint8_t *buf, int size)
+     ret = recv(s->fd, buf, size, 0);
+     if (ret == 0)
+         return AVERROR_EOF;
+-    return ret < 0 ? ff_neterrno() : ret;
++    if (ret < 0) {
++        ret = ff_neterrno();
++        if (ret == AVERROR(EFAULT))
++            ret = tcp_read_refused(h, buf, size);
++    }
++    return ret;
+ }
+ 
+ static int tcp_write(URLContext *h, const uint8_t *buf, int size)
+@@ -333,6 +374,7 @@ static int tcp_close(URLContext *h)
+ {
+     TCPContext *s = h->priv_data;
+     closesocket(s->fd);
++    av_freep(&s->spare);
+     return 0;
+ }
+ 

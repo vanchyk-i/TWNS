@@ -1,0 +1,29 @@
+--- a/filters/f_decoder_wrapper.c
++++ b/filters/f_decoder_wrapper.c
+@@ -105,6 +105,7 @@
+     struct dec_queue_opts *adec_queue_opts;
+     int64_t video_reverse_size;
+     int64_t audio_reverse_size;
++    bool skip_nonref;
+ };
+ 
+ static int decoder_list_help(struct mp_log *log, const m_option_t *opt,
+@@ -133,6 +134,9 @@
+             M_RANGE(0, M_MAX_MEM_BYTES)},
+         {"audio-reversal-buffer", OPT_BYTE_SIZE(audio_reverse_size),
+             M_RANGE(0, M_MAX_MEM_BYTES)} ,
++        // TWNS: frames that no other frame needs are not decoded at all. Unlike
++        // vd-lavc-skipframe this can be switched while a file plays.
++        {"vd-skip-nonref", OPT_BOOL(skip_nonref)},
+         {0}
+     },
+     .size = sizeof(struct dec_wrapper_opts),
+@@ -883,7 +887,7 @@
+         int framedrop_type = 0;
+ 
+         pthread_mutex_lock(&p->cache_lock);
+-        if (p->attempt_framedrops)
++        if (p->attempt_framedrops || p->opts->skip_nonref)
+             framedrop_type = 1;
+         pthread_mutex_unlock(&p->cache_lock);
+ 

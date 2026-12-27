@@ -1,0 +1,14 @@
+--- a/player/playloop.c
++++ b/player/playloop.c
+@@ -220,7 +220,10 @@
+ // Clear some playback-related fields on file loading or after seeks.
+ void reset_playback_state(struct MPContext *mpctx)
+ {
+-    mp_filter_reset(mpctx->filter_root);
++    // drop-buffers can arrive between files, when there is no
++    // filter graph yet. Resetting a missing graph crashed the player.
++    if (mpctx->filter_root)
++        mp_filter_reset(mpctx->filter_root);
+ 
+     reset_video_state(mpctx);
+     reset_audio_state(mpctx);

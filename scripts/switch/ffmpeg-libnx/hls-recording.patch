@@ -1,0 +1,98 @@
+diff --git a/libavformat/hls.c b/libavformat/hls.c
+index c79ee07..f07ad9a 100644
+--- a/libavformat/hls.c
++++ b/libavformat/hls.c
+@@ -107,6 +107,7 @@ struct playlist {
+     int input_read_done;
+     AVIOContext *input_next;
+     int input_next_requested;
++    int64_t input_next_after;   ///< TWNS: input_next is not opened again before this time
+     AVFormatContext *parent;
+     int index;
+     AVFormatContext *ctx;
+@@ -1473,6 +1474,17 @@ static int playlist_needed(struct playlist *pls)
+     return 0;
+ }
+ 
++/* TWNS: the list of a running broadcast's recording only grows, so while more
++ * pieces than these are left there is nothing in a new one that playing needs now. */
++#define EVENT_PIECES_LEFT 2
++#define EVENT_RELOAD_TRIES 5
++#define RETRY_PAUSE_US 1000000
++
++static int64_t pieces_left(const struct playlist *pls)
++{
++    return pls->start_seq_no + pls->n_segments - pls->cur_seq_no;
++}
++
+ static int read_data(void *opaque, uint8_t *buf, int buf_size)
+ {
+     struct playlist *v = opaque;
+@@ -1481,6 +1493,7 @@ static int read_data(void *opaque, uint8_t *buf, int buf_size)
+     int just_opened = 0;
+     int reload_count = 0;
+     int segment_retries = 0;
++    int failed_reloads = 0;
+     struct segment *seg;
+ 
+ restart:
+@@ -1509,17 +1522,27 @@ reload:
+         if (reload_count > c->max_reload)
+             return AVERROR_EOF;
+         if (!v->finished &&
++            (v->type != PLS_TYPE_EVENT || pieces_left(v) <= EVENT_PIECES_LEFT) &&
+             av_gettime_relative() - v->last_load_time >= reload_interval) {
+             if ((ret = parse_playlist(c, v->url, v, NULL)) < 0) {
+                 if (ret != AVERROR_EXIT)
+                     av_log(v->parent, AV_LOG_WARNING, "Failed to reload playlist %d\n",
+                            v->index);
+-                return ret;
++                /* TWNS: the pieces known already can still be played, and
++                 * after the last of them the list is asked for a few times more. */
++                if (ret == AVERROR_EXIT || v->type != PLS_TYPE_EVENT ||
++                    (pieces_left(v) <= 0 && ++failed_reloads >= EVENT_RELOAD_TRIES))
++                    return ret;
++                v->last_load_time = av_gettime_relative();
++                reload_interval = RETRY_PAUSE_US;
++                reload_count--; /* counted by failed_reloads, not by max_reload */
++            } else {
++                failed_reloads = 0;
++                /* If we need to reload the playlist again below (if
++                 * there's still no more segments), switch to a reload
++                 * interval of half the target duration. */
++                reload_interval = v->target_duration / 2;
+             }
+-            /* If we need to reload the playlist again below (if
+-             * there's still no more segments), switch to a reload
+-             * interval of half the target duration. */
+-            reload_interval = v->target_duration / 2;
+         }
+         if (v->cur_seq_no < v->start_seq_no) {
+             av_log(v->parent, AV_LOG_WARNING,
+@@ -1580,6 +1603,9 @@ reload:
+                 segment_retries = 0;
+             } else {
+                 segment_retries++;
++                reload_count--; /* counted by segment_retries, not by max_reload */
++                /* TWNS: a refused connection needs a moment, not a volley. */
++                av_usleep(RETRY_PAUSE_US / 4);
+             }
+             goto reload;
+         }
+@@ -1598,6 +1624,7 @@ reload:
+ 
+     seg = next_segment(v);
+     if (c->http_multiple == 1 && !v->input_next_requested &&
++        av_gettime_relative() >= v->input_next_after &&
+         seg && seg->key_type == KEY_NONE && av_strstart(seg->url, "http", NULL)) {
+         ret = open_input(c, v, seg, &v->input_next);
+         if (ret < 0) {
+@@ -1606,6 +1633,8 @@ reload:
+             av_log(v->parent, AV_LOG_WARNING, "Failed to open segment %"PRId64" of playlist %d\n",
+                    v->cur_seq_no + 1,
+                    v->index);
++            /* TWNS: this ran at every read, up to 28 times a second. */
++            v->input_next_after = av_gettime_relative() + RETRY_PAUSE_US;
+         } else {
+             v->input_next_requested = 1;
+         }

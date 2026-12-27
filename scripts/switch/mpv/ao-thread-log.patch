@@ -1,0 +1,13 @@
+--- a/audio/out/buffer.c	2026-12-19 17:39:58.432767490 +0000
++++ b/audio/out/buffer.c	2026-12-19 17:39:58.488771575 +0000
+@@ -527,7 +527,9 @@
+         mp_filter_graph_set_wakeup_cb(p->filter_root, wakeup_filters, ao);
+ 
+         p->thread_valid = true;
+-        if (pthread_create(&p->thread, NULL, playthread, ao)) {
++        int err = pthread_create(&p->thread, NULL, playthread, ao);
++        if (err) {
++            MP_ERR(ao, "could not start the audio thread: error %d (%s)\n", err, mp_strerror(err));
+             p->thread_valid = false;
+             return false;
+         }
