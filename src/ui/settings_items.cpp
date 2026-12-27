@@ -655,8 +655,6 @@ SettingItem motion() {
         auto advanced = group(tr("settings/advanced"), "", motionTuning);
         advanced.description = tr("settings_desc/motion_advanced");
         advanced.startsGroup = true;
-        // For finding the best values on a console: only for whoever sends reports.
-        advanced.visible = []() { return github::hasToken() && Settings::instance().get<bool>(key::MOTION_CURSOR, true); };
         items.push_back(advanced);
         for (auto& i : items)
             if (!i.visible) i.visible = []() { return Settings::instance().get<bool>(key::MOTION_CURSOR, true); };
@@ -699,7 +697,7 @@ static std::vector<SettingItem> more() {
     auto log = describedWithFolder(toggle(tr("settings/log"), "log_enabled", false, nullptr), "log");
     log.relayout = true;
     auto motion = described(toggle(tr("settings/motion_log"), key::MOTION_LOG, false, motion_cursor::applySettings), "motion_log");
-    motion.visible = []() { return github::hasToken() && Settings::instance().get<bool>("log_enabled", false); };
+    motion.visible = []() { return Settings::instance().get<bool>("log_enabled", false); };
     return {log, motion, described(factoryReset(), "factory_reset")};
 }
 
