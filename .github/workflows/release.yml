@@ -1,0 +1,35 @@
+# Publishes a release of TWNS from the files of this branch.
+name: release
+
+on:
+  push:
+    branches: [release]
+
+permissions:
+  contents: write
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v5
+      - name: Check the files
+        run: |
+          version=$(cat version.txt)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Bad version: $version"; exit 1; }
+          strings TWNS.nro > strings.txt
+          grep -qF "TWNS/$version " strings.txt || { echo "TWNS.nro is not $version"; exit 1; }
+          sha256sum -c TWNS.nro.sha256
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Pack for the SD card
+        run: |
+          mkdir -p switch/TWNS
+          cp TWNS.nro switch/TWNS/
+          zip -r "TWNS-$VERSION.zip" switch
+      - name: Publish
+        run: |
+          gh release create "v$VERSION" TWNS.nro "TWNS-$VERSION.zip" \
+            --title "TWNS $VERSION" --notes-file notes.md --target "$(cat commit.txt)"
