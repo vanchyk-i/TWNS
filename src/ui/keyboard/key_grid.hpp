@@ -19,6 +19,8 @@ public:
         std::function<void(const std::string&)> type;
         std::function<void()> erase;
         std::function<void()> submit;
+        /// The submit key (or its button) was held; null: it acts at once, held or not.
+        std::function<void()> submitHeld;
         std::function<void(bool open)> emotes;
         /// Moving on from the edge row in direction `down`: true if something else took the focus.
         std::function<bool(bool down, float x)> leave;
@@ -38,6 +40,8 @@ public:
     void enterBeside(bool fromLeft);
     /// Another button erases as the key does, also while held (Y).
     void holdErase(brls::ControllerButton button);
+    /// A button on the submit key or in its place: acts when it is let go or has been held.
+    void holdSubmit(brls::ControllerButton button);
 
     void draw(NVGcontext* vg, float x, float y, float width, float height, brls::Style style, brls::FrameContext* ctx) override;
     void frame(brls::FrameContext* ctx) override;
@@ -94,9 +98,12 @@ private:
     // Erasing goes on while the key (or Y) is held, faster after a while.
     void startErasing(std::function<bool()> held);
     void eraseStep();
+    void submitStep();
     std::function<bool()> eraseHeld;
     brls::Time eraseSince = 0;
     int erased = 0;
+    brls::ControllerButton submitButton = brls::_BUTTON_MAX;  // holdSubmit(); _BUTTON_MAX: none
+    brls::Time submitSince = 0;
 
     void drawFace(NVGcontext* vg, float x, float y, const keys::Key& key);
     void drawIcon(NVGcontext* vg, const keys::Key& key, float cx, float cy, NVGcolor color);

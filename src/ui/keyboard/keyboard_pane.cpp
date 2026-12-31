@@ -233,6 +233,7 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
                 changed();
             },
             [this]() { submit(); },
+            options.onSubmitHeld ? std::function<void()>([this]() { submit(true); }) : nullptr,
             [this](bool open) { showEmotes(open); },
             [this](bool down, float x) {
                 if (down && keys->emotesShown()) return picker->enter(true, x), true;
@@ -279,7 +280,7 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
         if (!uncovered()) goBack();
     });
     action(BUTTON_START, [this]() {
-        if (!uncovered()) submit();
+        if (!uncovered()) keys->holdSubmit(BUTTON_START);
     });
     action(BUTTON_Y, [this]() { keys->holdErase(BUTTON_Y); });
     action(BUTTON_LB, unlessPointing([this]() { buffer.step(-1), changed(); }), true);
@@ -386,16 +387,20 @@ void KeyboardPane::pressedBeside(ControllerButton button) {
     if (button == BUTTON_B) goBack();
     else if (button == BUTTON_Y) keys->holdErase(BUTTON_Y);
     else if (button == BUTTON_X) space();
-    else if (button == BUTTON_START) submit();
+    else if (button == BUTTON_START) keys->holdSubmit(BUTTON_START);
     else focusKeys();
 }
 
-void KeyboardPane::submit() {
+void KeyboardPane::submitBy(ControllerButton button) { keys->holdSubmit(button); }
+
+void KeyboardPane::submit(bool held) {
     buffer.finish(lookup());
     // The handler may close the keyboard, whose key is still being pressed.
     std::weak_ptr<bool> weak = alive;
-    brls::sync([this, weak, value = buffer.text()]() {
-        if (weak.lock() && options.onSubmit) options.onSubmit(value);
+    brls::sync([this, weak, held, value = buffer.text()]() {
+        if (!weak.lock()) return;
+        const auto& send = held ? options.onSubmitHeld : options.onSubmit;
+        if (send) send(value);
     });
 }
 

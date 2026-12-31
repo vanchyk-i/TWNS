@@ -460,6 +460,9 @@ class Application
     }
 
     static void tryDeinitFirstResponder(View* view);
+    /// TWNS: the fingers now on the screen do nothing more until each is lifted. For a view
+    /// that goes while it is held: otherwise the one behind it gets the rest of the touch.
+    static void dropTouches();
 
     static void addToWatchedKeys(const BrlsKeyCombination key);
 

@@ -37,6 +37,9 @@ Page firstLetters() {
 
 Time holdTime() { return (Time)std::clamp(Settings::instance().get<int>(key::KEY_HOLD, 5), 2, 15) * 100000; }
 
+// A press a little slow is not a hold, whatever the letters are set to.
+Time submitHoldTime() { return std::max(holdTime(), (Time)500000); }
+
 // How many cells a key held for `held` has erased by now.
 int erasesDue(Time held) {
     constexpr double SLOW_FOR = 1.5;  // seconds at the slow rate
@@ -111,6 +114,7 @@ KeyGrid::KeyGrid(Actions actions, SubmitIcon icon, bool withEmotes)
         press.capital = capitals();
         presses[BUTTON_A_PRESS] = press;
         if (at(focus).kind == Kind::Erase) startErasing([this, place = focus]() { return buttonHeld(BUTTON_A) && isFocused() && focus == place; });
+        else if (at(focus).kind == Kind::Submit) holdSubmit(BUTTON_A);
         else run(focus, press.capital);
         return true;
     }, true, false, SOUND_CLICK);
@@ -268,11 +272,13 @@ void KeyGrid::frame(FrameContext* ctx) {
     for (auto& [id, press] : presses) {
         const bool button = id == BUTTON_A_PRESS, typedAtPress = button || id == HAND_FINGER;
         if (press.moved || press.ownsRow || (press.done && !typedAtPress) || now - press.since < holdTime()) continue;
+        if (at(press.from).kind == Kind::Submit && (button || now - press.since < submitHoldTime())) continue;
         if (button && (row.open || !(focus == press.from))) continue;
         hold(press);
         break;  // `hold` may have changed the presses
     }
     eraseStep();
+    submitStep();
     if (!presses.empty() || eraseHeld) Application::requestFrame();
     if (now < flashUntil) Application::requestFrameAt(flashUntil + 1000);
     View::frame(ctx);
@@ -283,6 +289,12 @@ void KeyGrid::hold(Press& press) {
     bool replaces = press.done;  // A and the pointer have typed the letter already
     std::vector<std::string> symbols = at(press.from).variants;
     press.moved = true;  // once
+    if (at(press.from).kind == Kind::Submit && actions.submitHeld) {
+        press.done = true;
+        haptics::pulse();
+        flash(press.from);
+        return actions.submitHeld();
+    }
     if (symbols.empty() || at(press.from).kind != Kind::Text) return;
     for (auto& s : symbols)
         if (press.capital) s = keys::upper(s);
@@ -389,6 +401,24 @@ void KeyGrid::eraseStep() {
         return;
     }
     for (int due = erasesDue(getCPUTimeUsec() - eraseSince); erased < due; erased++) actions.erase();
+}
+
+void KeyGrid::holdSubmit(ControllerButton button) {
+    if (!actions.submitHeld || !buttonHeld(button)) return actions.submit();
+    submitButton = button;
+    submitSince = getCPUTimeUsec();
+    Application::requestFrame();
+}
+
+void KeyGrid::submitStep() {
+    if (submitButton == _BUTTON_MAX) return;
+    const bool onKey = submitButton != BUTTON_A || (isFocused() && at(focus).kind == Kind::Submit), down = buttonHeld(submitButton);
+    if (onKey && down && getCPUTimeUsec() - submitSince < submitHoldTime()) return Application::requestFrame();
+    submitButton = _BUTTON_MAX;
+    // Moved on with A still down: a quick press, not a hold.
+    if (!down || !onKey) return actions.submit();
+    haptics::pulse();
+    actions.submitHeld();
 }
 
 // --- Focus ---

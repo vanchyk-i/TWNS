@@ -596,7 +596,7 @@
         "chat_rewards": "Lines about who took a reward for channel points or a Bits power-up",
         "points_login": "A second sign-in, as the Twitch app for TVs. Channel points and the watch streak need it.",
         "qr_credit": "QR Code generator library, © Project Nayuki, MIT licence (nayuki.io)",
-        "chat_hide_keyboard": "The keyboard closes once a message is sent. Off: it stays for the next one",
+        "chat_hide_keyboard": "The keyboard closes once a message is sent. Off: it stays for the next one. Holding the send key does the opposite",
         "motion_cursor": "Point at the screen with a detached Joy-Con: [ZR] presses, [stick] scrolls. [=SL] or [=R] on the right one, or [=SR] or [=L] on the left one, puts the cursor in the middle",
         "motion_speed": "100%: turning the hand by 40° crosses the whole screen",
         "motion_vertical": "Against moving left and right",

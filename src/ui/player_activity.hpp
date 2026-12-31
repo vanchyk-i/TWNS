@@ -118,9 +118,9 @@ private:
     void showSideNote();
     void openThread(const std::vector<twitch::ChatMessage>& messages);
     void foldThread();
-    void submitText(const std::string& text);
-    void written();
-    void takeReward(const std::string& text);
+    void submitText(const std::string& text, bool held = false);
+    void written(bool held);
+    void takeReward(const std::string& text, bool held);
     void offerEmotes();
     KeyboardPane* keyboard = nullptr;
     // Beside the open keyboard: the picture's own buttons; in place of the chat the thread
