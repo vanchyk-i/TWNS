@@ -1,0 +1,58 @@
+--- a/libavformat/hls.c	2026-12-31 16:05:25.866128268 +0000
++++ b/libavformat/hls.c	2026-12-31 16:05:25.867519470 +0000
+@@ -107,6 +107,9 @@
+     int input_read_done;
+     AVIOContext *input_next;
+     int input_next_requested;
++    int64_t unwrap_seq_no;      ///< TWNS: the piece unwrap_pos belongs to
++    int64_t unwrap_pos;         ///< TWNS: where that piece begins in the list (AV_TIME_BASE)
++    int unwrap_known;
+     int64_t input_next_after;   ///< TWNS: input_next is not opened again before this time
+     AVFormatContext *parent;
+     int index;
+@@ -2325,6 +2328,37 @@
+     return av_compare_mod(scaled_ts_a, scaled_ts_b, 1LL << 33);
+ }
+ 
++/* TWNS: MPEG-TS counts time in 33 bits, so after 26.5 hours it begins from zero again. In a
++ * recording longer than that the place in the list tells how many times it has: without this a
++ * seek past that moment never finds its time and reads the pieces up to the end in vain. */
++static void unwrap_timestamps(HLSContext *c, struct playlist *pls, AVPacket *pkt)
++{
++    const AVStream *st = pls->ctx->streams[pkt->stream_index];
++    int64_t ts = pkt->dts != AV_NOPTS_VALUE ? pkt->dts : pkt->pts;
++    int64_t wrap, expected, times;
++
++    if ((!pls->finished && pls->type != PLS_TYPE_EVENT) || pls->is_id3_timestamped ||
++        st->pts_wrap_bits >= 63 || ts == AV_NOPTS_VALUE || c->first_timestamp == AV_NOPTS_VALUE)
++        return;
++
++    if (!pls->unwrap_known || pls->unwrap_seq_no != pls->cur_seq_no) {
++        int64_t n = FFMIN(pls->cur_seq_no - pls->start_seq_no, pls->n_segments);
++        pls->unwrap_pos = 0;
++        for (int64_t i = 0; i < n; i++)
++            pls->unwrap_pos += pls->segments[i]->duration;
++        pls->unwrap_seq_no = pls->cur_seq_no;
++        pls->unwrap_known  = 1;
++    }
++
++    wrap     = 1LL << st->pts_wrap_bits;
++    expected = av_rescale_q(c->first_timestamp + pls->unwrap_pos, AV_TIME_BASE_Q, st->time_base);
++    times    = av_rescale_rnd(expected - ts, 1, wrap, AV_ROUND_NEAR_INF);
++    if (pkt->dts != AV_NOPTS_VALUE)
++        pkt->dts += times * wrap;
++    if (pkt->pts != AV_NOPTS_VALUE)
++        pkt->pts += times * wrap;
++}
++
+ static int hls_read_packet(AVFormatContext *s, AVPacket *pkt)
+ {
+     HLSContext *c = s->priv_data;
+@@ -2358,6 +2392,7 @@
+                         pls->pkt->dts       != AV_NOPTS_VALUE)
+                         c->first_timestamp = av_rescale_q(pls->pkt->dts,
+                             get_timebase(pls), AV_TIME_BASE_Q);
++                    unwrap_timestamps(c, pls, pls->pkt);
+                 }
+ 
+                 seg = current_segment(pls);
