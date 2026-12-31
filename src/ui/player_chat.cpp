@@ -626,6 +626,7 @@ void PlayerActivity::openKeyboard(bool withEmotes) {
     options.emotes = emoteCatalog;
     options.openEmotes = withEmotes;
     options.onSubmit = [this](const std::string& text) { submitText(text); };
+    options.onSubmitHeld = [this](const std::string& text) { submitText(text, true); };
     options.onClose = [this]() { closeKeyboard(false); };
     options.onMove = [this]() {
         setKeyboardOnLeft(!keyboardOnLeft());
@@ -832,40 +833,45 @@ void PlayerActivity::showSideNote() {
     addUnder(root, sideNote, sideFocus);
 }
 
-void PlayerActivity::submitText(const std::string& typed) {
+// `held`: the key was held, so the keyboard does the opposite of what the setting says.
+void PlayerActivity::submitText(const std::string& typed, bool held) {
     std::string text = typed;
     while (!text.empty() && text.back() == ' ') text.pop_back();
     if (text.empty()) return;
-    if (writing.reward) return takeReward(text);
+    if (writing.reward) return takeReward(text, held);
     if (chat->subscribersOnly()) return toast(tr("player/chat_subs_only_toast"));
     const twitch::ChatMessage* answers = writing.answers ? &*writing.answers : nullptr;
     if (!chat->send(text, answers, emoteCatalog ? emoteCatalog->places(text) : std::vector<twitch::ChatEmote>{}))
         return toast(tr("player/chat_readonly"));
-    written();
+    written(held);
 }
 
 // Sent: the next message is an ordinary one.
-void PlayerActivity::written() {
+void PlayerActivity::written(bool held) {
     bool wasSpecial = writing.answers || writing.reward;
     writing = {};
     if (!keyboard) return;
-    if (Settings::instance().get<bool>(key::CHAT_HIDE_KEYBOARD, false)) return closeKeyboard(false);
+    if (Settings::instance().get<bool>(key::CHAT_HIDE_KEYBOARD, false) != held) {
+        // The finger that holds the key would land on what the keyboard uncovers.
+        if (held) Application::dropTouches();
+        return closeKeyboard(false);
+    }
     keyboard->setText("");
     if (wasSpecial) showWriting();
 }
 
-void PlayerActivity::takeReward(const std::string& text) {
+void PlayerActivity::takeReward(const std::string& text, bool held) {
     if (takingReward) return;
     takingReward = true;
     twitch::points::Reward r = *writing.reward;
     fetch<std::string>(
         alive, [id = roomId, r, text]() { return twitch::points::redeem(id, r, text); },
-        [this, r](const std::string& code, const std::string& error) {
+        [this, r, held](const std::string& code, const std::string& error) {
             takingReward = false;
             // Refused: the text stays, to try again or to give up.
             if (!error.empty() || !code.empty()) return toast(rewardError(error.empty() ? code : "FAILED"));
             toast(tr("rewards/taken", rewardTitle(r)));
-            if (writing.reward && writing.reward->id == r.id) written();
+            if (writing.reward && writing.reward->id == r.id) written(held);
         });
 }
 

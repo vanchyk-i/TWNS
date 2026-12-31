@@ -45,6 +45,7 @@ TouchState InputManager::computeTouchState(RawTouchState currentTouch, TouchStat
     TouchState state;
     state.fingerId = lastFrameState.fingerId;
     state.view     = lastFrameState.view;
+    state.dropped  = lastFrameState.dropped;
     state.phase    = getPhase(lastFrameState.phase, currentTouch.pressed);
     if (state.phase == TouchPhase::END)
         state.position = lastFrameState.position;

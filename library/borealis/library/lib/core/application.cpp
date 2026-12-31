@@ -500,7 +500,11 @@ void Application::processInput()
             i.view = nullptr;
             continue;
         }
-        else if (!i.view || i.phase == TouchPhase::START)
+        if (i.phase == TouchPhase::START)
+            i.dropped = false;
+        if (i.dropped) // TWNS: dropTouches()
+            continue;
+        if (!i.view || i.phase == TouchPhase::START)
         {
             Point position = i.position;
             if (i.fingerId != HAND_FINGER)
@@ -1692,6 +1696,19 @@ void Application::letGo(View* view)
     if (auto* box = dynamic_cast<Box*>(view))
         for (View* child : box->getChildren())
             letGo(child);
+}
+
+void Application::dropTouches()
+{
+    for (auto& touch : currentTouchState)
+    {
+        if (touch.phase == TouchPhase::NONE)
+            continue;
+        if (touch.view)
+            touch.view->interruptGestures(false);
+        touch.view    = nullptr;
+        touch.dropped = true;
+    }
 }
 
 void Application::tryDeinitFirstResponder(View* view)

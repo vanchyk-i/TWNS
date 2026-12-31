@@ -280,6 +280,7 @@ struct TouchState
     TouchPhase phase = TouchPhase::NONE;
     Point position;
     View* view = nullptr;
+    bool dropped = false; // TWNS: nobody gets it any more, see Application::dropTouches()
 };
 
 // Contains raw touch data, filled in by platform driver

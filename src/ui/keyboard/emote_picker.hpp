@@ -56,6 +56,10 @@ private:
     void star(int group);
     void focusTitle(const std::string& key, int column);
     void activate(int row, int column);
+    const Emote* emoteAt(int row, int column) const;  // null: not an emote
+    void press(int row, int column, bool button);
+    void pick(const Emote& emote);
+    void followPress(brls::Time now);
     void touch(brls::TouchPhase phase, brls::Point point);
     void tap(brls::Point point);
     bool cellAt(brls::Point point, int& row, int& column);
@@ -78,11 +82,18 @@ private:
     std::vector<EmoteCatalog::Group> groups;
     std::vector<Row> rows;
     float contentHeight = 0;
+    int shownLists = -1;  // emotes::listsVersion() when they were last taken
     float scroll = 0, scrollTo = 0;
     bool gliding = false;     // towards scrollTo, after the focus
     float speed = 0;          // px/s after a flick
     brls::Time lastStep = 0;
     int focusedRow = TABS, focusedColumn = 0;
+
+    // An emote under a finger or A: let go it is picked, held it goes to the favourites.
+    brls::Time pressedAt = 0;  // 0: none
+    int pressedRow = 0, pressedColumn = 0;
+    Emote pressed;
+    bool byButton = false;
 
     bool touching = false, dragging = false;
     brls::Point touchFrom;

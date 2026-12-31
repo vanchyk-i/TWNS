@@ -578,7 +578,7 @@ void PlayerActivity::registerButtons(View* catcher) {
     });
     root->registerAction(tr("player/settings_short"), BUTTON_START, [this](View*) {
         if (settingsList) closeSettings();
-        else if (keyboard) submitText(keyboard->text());  // «+» sends from the chat beside it too
+        else if (keyboard) keyboard->submitBy(BUTTON_START);  // «+» sends from the chat beside it too
         else openSettings();
         return true;
     });

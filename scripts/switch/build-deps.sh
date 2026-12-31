@@ -14,6 +14,7 @@ python3 /deps/ffmpeg-libnx/patch_nvtegra_transfer_guard.py libavutil/hwcontext_n
 patch -Np1 -i /deps/ffmpeg-libnx/decoder-clock.patch
 patch -Np1 -i /deps/ffmpeg-libnx/hls-reading.patch
 patch -Np1 -i /deps/ffmpeg-libnx/hls-recording.patch
+patch -Np1 -i /deps/ffmpeg-libnx/hls-long.patch
 source /opt/devkitpro/switchvars.sh
 ./configure --prefix=$PORTLIBS_PREFIX --enable-gpl --disable-shared --enable-static \
     --cross-prefix=aarch64-none-elf- --enable-cross-compile \

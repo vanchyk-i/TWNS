@@ -36,6 +36,8 @@ public:
         std::shared_ptr<EmoteCatalog> emotes;  // null: no emotes and no «paste»
         bool openEmotes = false;
         std::function<void(const std::string&)> onSubmit;
+        /// The same with the key held; null: holding it is a press like any other.
+        std::function<void(const std::string&)> onSubmitHeld;
         /// Close the keyboard; the text has been given up. Never called from inside a
         /// touch or a button's handler.
         std::function<void()> onClose;
@@ -74,13 +76,15 @@ public:
     /// it back; with a pointing Joy-Con, whose focus is only where it points, the button
     /// does what it does on the keys.
     void pressedBeside(brls::ControllerButton button);
+    /// As if this button had been pressed on the keys to submit; it may be held.
+    void submitBy(brls::ControllerButton button);
     brls::View* getDefaultFocus() override;
 
 private:
     void changed();
     void space();
     void updatePaste();
-    void submit();
+    void submit(bool held = false);
     void leave(bool byTouch);
     void goBack();
     bool uncovered();  // something lay over the keys and is closed now
