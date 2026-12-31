@@ -19,12 +19,14 @@ public:
         std::string name;
         std::string url;
         std::string id;  // Twitch's id ("" for 7TV and emoji)
+        bool emoji = false;
     };
     struct Group {
         std::string title;  // "" = the list's only group
         std::vector<Emote> emotes;
     };
-    enum class Source { Channel, Twitch, SevenTv, Emoji };
+    /// The numbers are kept in the settings (the stars of the sets): new ones go to the end.
+    enum class Source { Channel, Twitch, SevenTv, Emoji, Favourites };
 
     explicit EmoteCatalog(std::string channelId);
 
@@ -32,8 +34,15 @@ public:
     /// ones when they arrive (`onChanged`). A failed request is repeated a few times by itself.
     void load();
     std::function<void(Source)> onChanged;
+    bool isLoading() const { return loading[0] || loading[1]; }
 
     std::vector<Group> groups(Source source) const;
+    /// The viewer's own choice, kept in the settings. Source::Favourites has those of them
+    /// that can be written in this channel.
+    static bool isFavourite(const Emote& emote);
+    static bool hasFavourites();
+    /// Adds it, or takes it out.
+    static void toggleFavourite(const Emote& emote);
     /// The emote with this exact name (null: none). With `anyCase` also one that differs
     /// only in capitals.
     const Emote* find(const std::string& name, bool anyCase = false) const;

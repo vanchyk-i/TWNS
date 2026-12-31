@@ -29,12 +29,14 @@ constexpr float TITLE_H = 44, TITLE_STEP = 52;
 constexpr float STAR_W = 56;       // of a title's strip, at its left end
 constexpr float DRAG_FROM = 12;    // a finger moved this far scrolls
 constexpr float FRICTION = 4;      // 1/s, of a flick
+constexpr Time HOLD = 500000;      // an emote held this long goes to the favourites or out
 
-const Source SOURCES[] = {Source::Channel, Source::Twitch, Source::SevenTv, Source::Emoji};
-const char* const TAB_NAMES[] = {"keyboard/emotes_channel", "keyboard/emotes_twitch", "keyboard/emotes_7tv", "keyboard/emotes_emoji"};
+constexpr int TAB_COUNT = keys::EMOTE_TABS;
+const Source SOURCES[TAB_COUNT] = {Source::Favourites, Source::Channel, Source::Twitch, Source::SevenTv, Source::Emoji};
+const char* const TAB_NAMES[TAB_COUNT] = {"keyboard/emotes_favourites", "keyboard/emotes_channel", "keyboard/emotes_twitch", "keyboard/emotes_7tv", "keyboard/emotes_emoji"};
 
 // Kept while the app runs: the tab last used and the opened groups (all start closed).
-int currentTab = 0;
+int currentTab = 1;  // the channel
 std::set<std::string>& openGroups() {
     static std::set<std::string> set;
     return set;
@@ -54,9 +56,7 @@ std::string sharper(std::string url) {
 }
 
 // A set of the open tab, in openGroups() and stars().
-std::string keyOf(const std::string& title) { return std::to_string(currentTab) + "\t" + title; }
-
-bool isEmoji(const EmoteCatalog::Emote& e) { return (unsigned char)e.name[0] >= 0xE0; }
+std::string keyOf(const std::string& title) { return std::to_string((int)SOURCES[currentTab]) + "\t" + title; }
 
 void text(NVGcontext* vg, const std::string& s, float x, float y, float size, NVGcolor color, int align) {
     nvgFontFaceId(vg, Application::getDefaultFont());
@@ -107,7 +107,9 @@ EmotePicker::EmotePicker(std::shared_ptr<EmoteCatalog> c, std::function<void(con
     setHideHighlight(true);
     addGestureRecognizer(new PickerTouch(this));
     registerAction("", BUTTON_A, [this](View*) {
-        activate(focusedRow, focusedColumn);
+        // An emote waits to be let go: it may be held. A finger or the pointer press no A.
+        if (emoteAt(focusedRow, focusedColumn) && Application::getControllerState().buttons[BUTTON_A]) press(focusedRow, focusedColumn, true);
+        else activate(focusedRow, focusedColumn);
         return true;
     }, true, false, SOUND_CLICK);
     for (auto [button, dr, dc] : {std::tuple(BUTTON_NAV_UP, -1, 0), {BUTTON_NAV_DOWN, 1, 0}, {BUTTON_NAV_LEFT, 0, -1}, {BUTTON_NAV_RIGHT, 0, 1}})
@@ -122,12 +124,15 @@ EmotePicker::~EmotePicker() {
     close();
 }
 
-void EmotePicker::close() { emotes::windowShows({}); }
+void EmotePicker::close() {
+    pressedAt = 0;
+    emotes::windowShows({});
+}
 
 void EmotePicker::open() {
     catalog->load();
     catalog->onChanged = [this](Source source) {
-        if (source == SOURCES[currentTab]) show(source);
+        if (source == SOURCES[currentTab] || SOURCES[currentTab] == Source::Favourites) show(SOURCES[currentTab]);
     };
     focusedRow = TABS;
     focusedColumn = currentTab;
@@ -136,6 +141,7 @@ void EmotePicker::open() {
 }
 
 void EmotePicker::show(Source source) {
+    shownLists = emotes::listsVersion();
     groups = catalog->groups(source);
     // The channel's own emotes are one group: no strip over them.
     if (groups.size() == 1 && source == Source::Channel) groups[0].title.clear();
@@ -210,11 +216,49 @@ void EmotePicker::activate(int row, int column) {
     if (row >= (int)rows.size()) return;
     const Row& r = rows[row];
     if (r.title) return column == STAR ? star(r.group) : toggle(r.group);
-    const Emote& emote = groups[r.group].emotes[r.first + column];
+    pick(groups[r.group].emotes[r.first + column]);
+}
+
+void EmotePicker::pick(const Emote& emote) {
     // A picture still on its way types nothing: one cannot see what it would be.
-    if (!isEmoji(emote) && !emotes::ready(sharper(emote.url))) return;
+    if (!emote.emoji && !emotes::ready(sharper(emote.url))) return;
     haptics::pulse();
     onPick(emote);
+}
+
+// --- Holding ---
+
+const EmotePicker::Emote* EmotePicker::emoteAt(int row, int column) const {
+    if (row < 0 || row >= (int)rows.size() || rows[row].title || column < 0 || column >= (int)rows[row].count) return nullptr;
+    return &groups[rows[row].group].emotes[rows[row].first + column];
+}
+
+void EmotePicker::press(int row, int column, bool button) {
+    pressed = *emoteAt(row, column);
+    pressedAt = getCPUTimeUsec();
+    pressedRow = row;
+    pressedColumn = column;
+    byButton = button;
+    Application::requestFrame();
+}
+
+void EmotePicker::followPress(Time now) {
+    if (!pressedAt) return;
+    if (byButton && !isFocused()) {
+        pressedAt = 0;
+    } else if (byButton && (!Application::getControllerState().buttons[BUTTON_A] || pressedRow != focusedRow || pressedColumn != focusedColumn)) {
+        // Released by now, even when a late frame makes it look long, or moved on with A
+        // still down: a press.
+        pressedAt = 0;
+        pick(pressed);
+    } else if (now - pressedAt >= HOLD) {
+        pressedAt = 0;
+        touching = false;  // letting go picks nothing
+        haptics::pulse();
+        EmoteCatalog::toggleFavourite(pressed);
+        if (SOURCES[currentTab] == Source::Favourites) show(Source::Favourites);
+    }
+    Application::requestFrame();
 }
 
 // --- Scrolling and touch ---
@@ -241,9 +285,13 @@ void EmotePicker::touch(TouchPhase phase, Point point) {
         touchFrom = point;
         lastY = point.y;
         lastTouch = now;
+        int row, column;
+        if (!dragging && cellAt(point, row, column) && emoteAt(row, column)) press(row, column, false);
+        else pressedAt = 0;
         return;
     }
     if (!touching) return;
+    if (phase == TouchPhase::END || std::hypot(point.x - touchFrom.x, point.y - touchFrom.y) > DRAG_FROM) pressedAt = 0;
     bool onList = touchFrom.y > getY() + LIST_TOP;
     if (onList && !dragging && std::fabs(point.y - touchFrom.y) > DRAG_FROM) dragging = true;
     float moved = lastY - point.y, seconds = std::max(1.0f, (float)(now - lastTouch)) / 1e6f;
@@ -292,7 +340,7 @@ bool EmotePicker::cellAt(Point point, int& atRow, int& atColumn) {
     if (y < TAB_H) {
         atRow = TABS;
         atColumn = (int)(x / TAB_STEP);
-        return atColumn >= 0 && atColumn <= 3;
+        return atColumn >= 0 && atColumn < TAB_COUNT;
     }
     if (y < LIST_TOP) return false;
     y += scroll - LIST_TOP;
@@ -327,12 +375,16 @@ void EmotePicker::frame(FrameContext* ctx) {
     }
     if (gliding || speed != 0) Application::requestFrame();
     else lastStep = 0;
+    followPress(now);
+    // 7TV has come or changed; the Twitch lists tell it themselves (onChanged).
+    const Source shown = SOURCES[currentTab];
+    if (shownLists != emotes::listsVersion() && (shown == Source::SevenTv || shown == Source::Favourites)) show(shown);
     View::frame(ctx);
 }
 
 // --- Focus ---
 
-int EmotePicker::columnsIn(int row) { return row == TABS ? 4 : (int)rows[row].count; }
+int EmotePicker::columnsIn(int row) { return row == TABS ? TAB_COUNT : (int)rows[row].count; }
 
 float EmotePicker::columnX(int row, int column) {
     if (row == TABS) return column * TAB_STEP + TAB_W / 2;
@@ -369,7 +421,7 @@ void EmotePicker::enter(bool fromAbove, float x) {
 
 void EmotePicker::enterTab(bool last) {
     focusedRow = TABS;
-    focusedColumn = last ? 3 : 0;
+    focusedColumn = last ? TAB_COUNT - 1 : 0;
     Application::requestFrame();
     Application::giveFocus(this);
 }
@@ -406,7 +458,7 @@ void EmotePicker::scrollToFocus() {
 // --- Drawing ---
 
 void EmotePicker::drawTabs(NVGcontext* vg, float x, float y) {
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < TAB_COUNT; i++) {
         float tx = x + i * TAB_STEP;
         plate(vg, tx, y, TAB_W, TAB_H, 8, a(i == currentTab ? theme::accent() : theme::raised()));
         text(vg, tr(TAB_NAMES[i]), tx + TAB_W / 2, y + TAB_H / 2, 22, a(i == currentTab ? theme::onAccent() : theme::text()), NVG_ALIGN_CENTER);
@@ -439,8 +491,16 @@ void EmotePicker::drawCell(NVGcontext* vg, float x, float y, const Emote& emote,
         nvgRect(vg, ix, iy, w, h);
         nvgFillPaint(vg, emotes::paint(vg, *img, true, ix, iy, w, h, a(nvgRGB(255, 255, 255)).a));
         nvgFill(vg);
-    } else if (isEmoji(emote)) {
+    } else if (emote.emoji) {
         text(vg, emote.name, x + CELL / 2, y + CELL / 2, 50, a(theme::text()), NVG_ALIGN_CENTER);
+    }
+    // Not among the favourites themselves: there every one would have it.
+    if (SOURCES[currentTab] != Source::Favourites && EmoteCatalog::isFavourite(emote)) {
+        nvgBeginPath(vg);
+        nvgRoundedRect(vg, x + 1.5f, y + 1.5f, CELL - 3, CELL - 3, 7);
+        nvgStrokeColor(vg, a(theme::starred()));
+        nvgStrokeWidth(vg, 3);
+        nvgStroke(vg);
     }
     if (focused) focusFrame(vg, x, y, CELL, CELL, a(theme::focus()));
 }
@@ -451,7 +511,10 @@ void EmotePicker::draw(NVGcontext* vg, float x, float y, float width, float heig
     if (showFocus && focusedRow == TABS) focusFrame(vg, x + focusedColumn * TAB_STEP, y, TAB_W, TAB_H, a(theme::focus()));
     if (rows.empty()) {
         emotes::windowShows({});
-        return text(vg, tr("keyboard/emotes_empty"), x, y + LIST_TOP + 20, 18, a(theme::muted()), NVG_ALIGN_LEFT);
+        const char* why = "keyboard/emotes_empty";
+        if (SOURCES[currentTab] == Source::Favourites && !EmoteCatalog::hasFavourites()) why = "keyboard/emotes_favourites_empty";
+        else if (SOURCES[currentTab] == Source::Favourites && !catalog->isLoading()) why = "keyboard/emotes_favourites_elsewhere";
+        return text(vg, tr(why), x, y + LIST_TOP + 20, 18, a(theme::muted()), NVG_ALIGN_LEFT);
     }
     float top = y + LIST_TOP, bottom = y + height;
     nvgSave(vg);

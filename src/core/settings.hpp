@@ -180,6 +180,7 @@ inline const char* CHAT_FONT_FULL = "chat_font_full";        // the same, over t
 inline const char* CHAT_FONT_COMPACT = "chat_font_compact";  // int px, compact overlay
 inline const char* CHAT_OPACITY = "chat_opacity";      // int percent (overlay background); default 40
 inline const char* EMOTE_STARS = "emote_stars";        // the emote sets with a star, the latest first
+inline const char* EMOTE_FAVOURITES = "emote_favourites";  // emotes and emoji, in the order they were chosen
 inline const char* CHAT_BLUR = "chat_blur";            // bool, true: the video under the chat over it is blurred
 inline const char* CHAT_GREY = "chat_grey";            // int percent, 48: until 0.11.14 how bright the grey text over the video was; now where chat_tone_… begins
 /// The words of the chat over the video, for each CHAT_OPACITY its own. All int percent.

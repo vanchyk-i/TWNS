@@ -24,11 +24,12 @@ constexpr float DIGIT_HEIGHT = 62;  // the top row
 constexpr float GAP = 8;
 constexpr float STEP = KEY_HEIGHT + GAP;
 constexpr float HEIGHT = DIGIT_HEIGHT + 4 * STEP;
-/// The emotes page: four tabs in the top row, then three keys after a divider. The tabs are a
-/// quarter narrower than beside square keys, the keys take what that leaves.
+/// The emotes page: the tabs in the top row, then three keys after a divider, which take
+/// what the tabs leave.
+constexpr int EMOTE_TABS = 5;
 constexpr float EMOTE_DIVIDER = 17;  // room for the divider with its margins
-constexpr float EMOTE_TAB_W = (WIDTH - 3 * DIGIT_HEIGHT - 5 * GAP - EMOTE_DIVIDER) / 4 * 0.75f;
-constexpr float EMOTE_KEYS_X = 4 * EMOTE_TAB_W + 3 * GAP + EMOTE_DIVIDER;
+constexpr float EMOTE_TAB_W = 116.4375f;
+constexpr float EMOTE_KEYS_X = EMOTE_TABS * EMOTE_TAB_W + (EMOTE_TABS - 1) * GAP + EMOTE_DIVIDER;
 constexpr float EMOTE_KEY_W = (WIDTH - EMOTE_KEYS_X - 2 * GAP) / 3;
 
 /// The page's keys by rows, laid out on WIDTH x HEIGHT. `emotes`: with the key that

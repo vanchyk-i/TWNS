@@ -249,7 +249,7 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
     if (options.emotes) {
         picker = new EmotePicker(options.emotes, [this](const EmoteCatalog::Emote& e) {
             // An emoji is a character like any other; an emote is a word.
-            if (e.id.empty() && (unsigned char)e.name[0] >= 0xE0) buffer.insert(e.name);
+            if (e.emoji) buffer.insert(e.name);
             else buffer.insertEmote({e.name, e.url});
             changed();
         });

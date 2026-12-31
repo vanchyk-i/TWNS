@@ -2,11 +2,13 @@
 
 #include "core/disk_cache.hpp"
 #include "core/i18n.hpp"
+#include "core/settings.hpp"
 #include "twitch/helix.hpp"
 #include "ui/emotes.hpp"
 #include "ui/fetch.hpp"
 
 #include <algorithm>
+#include <unordered_set>
 
 namespace twns {
 
@@ -50,12 +52,27 @@ const std::vector<EmoteCatalog::Emote>& emoji() {
         for (const char* e : EMOJI) {
             std::string url;
             emotes::emojiAt(e, 0, url);
-            out.push_back({e, url, ""});
+            out.push_back({e, url, "", true});
         }
         return out;
     }();
     return list;
 }
+
+// The favourites in the order they were added, each by its key.
+std::vector<std::string>& favourites() {
+    static auto list = Settings::instance().get<std::vector<std::string>>(key::EMOTE_FAVOURITES, {});
+    return list;
+}
+
+// The same, to look one up for every cell drawn.
+std::unordered_set<std::string>& favouriteSet() {
+    static std::unordered_set<std::string> set(favourites().begin(), favourites().end());
+    return set;
+}
+
+// 7TV by address: another channel may have another picture under the same name.
+std::string keyOf(const EmoteCatalog::Emote& e) { return e.emoji ? "emoji:" + e.name : !e.id.empty() ? "twitch:" + e.id : "7tv:" + e.url; }
 
 // A list on the card: "#\t<title>" begins a group, then a "<name>\t<Twitch id>" line each.
 std::vector<EmoteCatalog::Group> fromText(const std::string& text) {
@@ -151,6 +168,17 @@ std::vector<EmoteCatalog::Group> EmoteCatalog::groups(Source source) const {
         case Source::Channel: return lists[CHANNEL];
         case Source::Twitch: return lists[TWITCH];
         case Source::Emoji: return {{"", emoji()}};
+        case Source::Favourites: {
+            std::unordered_map<std::string, Emote> here;
+            for (auto from : {Source::Channel, Source::Twitch, Source::SevenTv, Source::Emoji})
+                for (auto& group : groups(from))
+                    for (auto& e : group.emotes)
+                        if (isFavourite(e)) here.emplace(keyOf(e), e);
+            Group chosen;
+            for (auto& k : favourites())
+                if (auto it = here.find(k); it != here.end()) chosen.emotes.push_back(it->second);
+            return {chosen};
+        }
         case Source::SevenTv: break;
     }
     std::vector<Group> out;
@@ -160,6 +188,22 @@ std::vector<EmoteCatalog::Group> EmoteCatalog::groups(Source source) const {
         out.push_back(std::move(group));
     }
     return out;
+}
+
+bool EmoteCatalog::hasFavourites() { return !favourites().empty(); }
+
+bool EmoteCatalog::isFavourite(const Emote& emote) { return favouriteSet().count(keyOf(emote)) > 0; }
+
+void EmoteCatalog::toggleFavourite(const Emote& emote) {
+    const std::string k = keyOf(emote);
+    auto& list = favourites();
+    if (favouriteSet().erase(k)) {
+        list.erase(std::remove(list.begin(), list.end(), k), list.end());
+    } else {
+        favouriteSet().insert(k);
+        list.push_back(k);
+    }
+    Settings::instance().set<std::vector<std::string>>(key::EMOTE_FAVOURITES, list);
 }
 
 const EmoteCatalog::Emote* EmoteCatalog::find(const std::string& name, bool anyCase) const {

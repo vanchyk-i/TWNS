@@ -304,12 +304,12 @@ private:
 
     // The tabs and the emotes under them, sized as in EmotePicker.
     static void emoteList(NVGcontext* vg) {
-        constexpr float TAB = 155.25f, TILE = 80, STEP = 92, LEFT = KEYS_X + 24, TOP = KEYS_Y + 70;
-        const char* names[] = {"keyboard/emotes_channel", "keyboard/emotes_twitch", "keyboard/emotes_7tv", "keyboard/emotes_emoji"};
-        for (int i = 0; i < 4; i++) {
+        constexpr float TAB = keys::EMOTE_TAB_W, TILE = 80, STEP = 92, LEFT = KEYS_X + 24, TOP = KEYS_Y + 70;
+        const char* names[] = {"keyboard/emotes_favourites", "keyboard/emotes_channel", "keyboard/emotes_twitch", "keyboard/emotes_7tv", "keyboard/emotes_emoji"};
+        for (int i = 0; i < keys::EMOTE_TABS; i++) {
             const float x = KEYS_X + i * (TAB + keys::GAP);
-            blocks(vg, i ? theme::raised() : theme::accent(), {{x, KEYS_Y, TAB, keys::DIGIT_HEIGHT}}, 8);
-            sketch::line(vg, tr(names[i]), x + TAB / 2, KEYS_Y + keys::DIGIT_HEIGHT / 2, 22, i ? theme::text() : theme::onAccent(),
+            blocks(vg, i != 1 ? theme::raised() : theme::accent(), {{x, KEYS_Y, TAB, keys::DIGIT_HEIGHT}}, 8);
+            sketch::line(vg, tr(names[i]), x + TAB / 2, KEYS_Y + keys::DIGIT_HEIGHT / 2, 22, i != 1 ? theme::text() : theme::onAccent(),
                          NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
         }
         nvgBeginPath(vg);
