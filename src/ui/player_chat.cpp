@@ -573,7 +573,7 @@ bool PlayerActivity::refused(const std::string& notice) {
     else return false;
     if (!sentAt || getCPUTimeUsec() - sentAt > ANSWER) return false;
     sentAt = 0;
-    return Application::getActivitiesStack().back() == this && stoppedByBarrier();
+    return onTop() && stoppedByBarrier();
 }
 
 std::string PlayerActivity::writingTitle() const {
@@ -643,7 +643,7 @@ void PlayerActivity::openKeyboard(bool withEmotes) {
         badge->setPositionLeft(10);
         sideVideo->addView(badge);
     }
-    // The hidden picture is still drawn there: under this, and this under the chat.
+    // In the picture's place while it is hidden, under the chat.
     sideBlank = new Box();
     sideBlank->setPositionType(PositionType::ABSOLUTE);
     sideBlank->setPositionTop(0);
@@ -992,7 +992,7 @@ void PlayerActivity::showMessageMenu(const twitch::ChatMessage& m, Point at) {
     messageMenu->setVisibility(Visibility::VISIBLE);
     // B closes the menu first, wherever the focus is.
     Application::firstForButtons = [this](ControllerButton button, bool repeating) {
-        if (button != BUTTON_B || repeating || Application::getActivitiesStack().back() != this) return false;
+        if (button != BUTTON_B || repeating || !onTop()) return false;
         brls::sync([this, weak = std::weak_ptr<bool>(alive)]() {
             if (weak.lock()) closeMessageMenu();
         });

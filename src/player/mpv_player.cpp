@@ -173,7 +173,11 @@ void MpvPlayer::onRenderUpdate(void* self) {
     // A new video frame (from mpv's thread): redraw the screen for it, unless the video
     // is covered (e.g. by the keyboard): then it keeps playing but is not drawn, and
     // shows again at once when uncovered.
-    (void)self;
+    auto& p = *static_cast<MpvPlayer*>(self);
+    if (p.hidden) {  // left untaken, each picture would hold mpv for 0.2 s and count as lost
+        if (!p.passAsked.exchange(true)) brls::syncQuiet([&p]() { p.passFrame(); });
+        return;
+    }
     if (brls::getCPUTimeUsec() - lastShownUs.load() < 1500000) brls::Application::requestVideoFrame();
 }
 
@@ -514,6 +518,7 @@ void MpvPlayer::stop() {
     mpv_command_async(mpv, 0, cmd);
     setSideMargins(0, 0);
     setAlignBottom(false);
+    setHidden(false);
     setState(State::Idle);
 }
 
@@ -606,17 +611,44 @@ void MpvPlayer::thinNormal() {
     else chooseFrames(fmt::format("fps={:.4f}", SCREEN / slowed), false);
 }
 
+void MpvPlayer::skipUnneeded() {
+    const bool skip = decodesLess || hidden;
+    if (!mpv || skip == skipsUnneeded) return;
+    skipsUnneeded = skip;
+    setAsync(mpv, "vd-skip-nonref", skip ? "yes" : "no");  // ours (skip-nonref.patch)
+}
+
+void MpvPlayer::setHidden(bool on) {
+    if (on == hidden) return;
+    hidden = on;
+    skipUnneeded();
+    brls::Logger::info("player: the picture is {}", on ? "hidden" : "shown again");
+    brls::Application::requestFrame();
+}
+
+// A hidden picture goes by: mpv's clock runs as if it had been drawn.
+void MpvPlayer::passFrame() {
+    passAsked = false;
+    if (!render || stopped || !hidden) return;
+    int skip = 1, block = 0;
+    mpv_render_param params[] = {
+        {MPV_RENDER_PARAM_SKIP_RENDERING, &skip},
+        {MPV_RENDER_PARAM_BLOCK_FOR_TARGET_TIME, &block},
+        {MPV_RENDER_PARAM_INVALID, nullptr},
+    };
+    mpv_render_context_render(render, params);
+    mpv_render_context_report_swap(render);
+}
+
 void MpvPlayer::chooseFrames(const std::string& filter, bool sparing) {
     if (filter == thinFilter && sparing == decodesLess) return;
     if (filter != thinFilter) setAsync(mpv, "vf", filter);
-    if (sparing != decodesLess) {
-        setAsync(mpv, "vd-skip-nonref", sparing ? "yes" : "no");  // ours (skip-nonref.patch)
 #ifdef __SWITCH__
-        av_nvtegra_keep_fast(sparing);
+    if (sparing != decodesLess) av_nvtegra_keep_fast(sparing);
 #endif
-    }
     thinFilter = filter;
     decodesLess = sparing;
+    skipUnneeded();
     brls::Logger::info("speed: {:.2f} of {:.0f} pictures/s, chosen: {}, decoding {}", speed(), containerFps.load(),
                        filter.empty() ? "all" : filter, sparing ? "only those needed" : "all");
 }
@@ -1054,7 +1086,7 @@ void MpvPlayer::setAlignBottom(bool bottom) {
 }
 
 void MpvPlayer::draw(float alpha) {
-    if (!render || stopped) {
+    if (!render || stopped || hidden) {
         // No picture: black under the messages, not the theme's background.
         if (alpha >= 1.0f) {
             glClearColor(0, 0, 0, 1);

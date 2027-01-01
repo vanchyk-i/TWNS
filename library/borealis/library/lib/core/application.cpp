@@ -504,6 +504,19 @@ void Application::processInput()
             i.dropped = false;
         if (i.dropped) // TWNS: dropTouches()
             continue;
+        // TWNS: the screen this touch began on is covered by another one (a second finger opened it,
+        // or this one by holding). The touch ends there undone: lifted, it would press what nobody sees.
+        if (i.view && i.phase != TouchPhase::START && isCovered(i.view))
+        {
+            View* view = i.view;
+            view->interruptGestures(false);
+            TouchState end = i;
+            end.phase      = TouchPhase::END;
+            view->gestureRecognizerRequest(end, MouseState(), view);
+            i.view    = nullptr;
+            i.dropped = true;
+            continue;
+        }
         if (!i.view || i.phase == TouchPhase::START)
         {
             Point position = i.position;
@@ -517,6 +530,9 @@ void Application::processInput()
                              ->getContentView()
                              ->hitTest(position);
         }
+
+        if (i.phase == TouchPhase::END)
+            lastPress = fmt::format("{} of {}", i.fingerId == HAND_FINGER ? "the pointer" : fmt::format("finger {}", i.fingerId), touchState.size());
 
         if (i.view && i.phase != TouchPhase::NONE)
         {
@@ -581,6 +597,9 @@ void Application::processInput()
 
             if (!oldControllerState.buttons[i])
                 controllerState.repeatingButtonStop[i] = cpuTime + BUTTOM_REPEAT_TRIGGER;
+
+            if (!oldControllerState.buttons[i])
+                lastPress = fmt::format("button {}", i);
 
             if (!oldControllerState.buttons[i] || repeating)
                 Application::onControllerButtonPressed((enum ControllerButton)i, repeating);
@@ -1696,6 +1715,12 @@ void Application::letGo(View* view)
     if (auto* box = dynamic_cast<Box*>(view))
         for (View* child : box->getChildren())
             letGo(child);
+}
+
+bool Application::isCovered(View* view)
+{
+    Activity* of = view->getParentActivity();
+    return of && !Application::activitiesStack.empty() && of != Application::activitiesStack.back();
 }
 
 void Application::dropTouches()

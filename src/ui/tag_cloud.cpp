@@ -1,7 +1,6 @@
 #include "ui/tag_cloud.hpp"
 
 #include "core/i18n.hpp"
-#include "core/tag_filter.hpp"
 #include "ui/hold_button.hpp"
 #include "ui/icons.hpp"
 #include "ui/image_loader.hpp"
@@ -38,8 +37,8 @@ float textWidth(const std::string& text, float size) {
 // A tag with a cross; held long enough it is removed. The cross only shows that.
 class TagPill : public HoldBox {
 public:
-    TagPill(const std::string& tag, float fontSize, float maxWidth, std::function<void()> removed)
-        : HoldBox(tag_filter::isStubborn(tag) ? STUBBORN_SECONDS : HOLD_SECONDS, std::move(removed)), size(scaledFont(fontSize)) {
+    TagPill(const std::string& tag, float fontSize, float maxWidth, float seconds, const std::string& hint, std::function<void()> removed)
+        : HoldBox(seconds, std::move(removed)), size(scaledFont(fontSize)) {
         float height = std::round(size * 2.1f);
         radius = 8;
         setHeight(height);
@@ -51,7 +50,7 @@ public:
         auto* label = makeLabel(tag, fontSize, theme::text());  // a long one runs while focused
         label->setWidth(full - around);
         addView(label);
-        onEarly = []() { toast(tr("tags/hold_hint")); };
+        onEarly = [hint]() { toast(hint); };
     }
     void draw(NVGcontext* vg, float x, float y, float w, float h, Style style, FrameContext* ctx) override {
         HoldBox::draw(vg, x, y, w, h, style, ctx);
@@ -87,6 +86,20 @@ public:
     }
 };
 
+// In place of an empty list.
+class EmptyNote : public Box {
+public:
+    EmptyNote(const std::string& text, float fontSize) : Box(Axis::ROW) {
+        setFocusable(true);
+        setHighlightCornerRadius(10);
+        setHideHighlightBackground(true);
+        setPadding(10, 14, 10, 14);
+        setMarginLeft(-14);  // its text in line with the one above
+        setAlignSelf(AlignSelf::FLEX_START);
+        addView(makeLabel(text, fontSize, theme::text()));
+    }
+};
+
 void askTwice(std::function<void()> then) {
     auto ask = [](const std::string& question, std::function<void()> yes) {
         auto* alert = new Alert(question);
@@ -101,8 +114,8 @@ void askTwice(std::function<void()> then) {
 
 }  // namespace
 
-TagCloud::TagCloud(float width, float fontSize, std::function<void()> onAdd)
-    : Box(Axis::COLUMN), width(width), fontSize(fontSize) {
+TagCloud::TagCloud(float width, float fontSize, std::function<void()> onAdd, Of of)
+    : Box(Axis::COLUMN), of(of), width(width), fontSize(fontSize) {
     if (onAdd) add = new AddPill(fontSize, std::move(onAdd));
     setWidth(width);
     setFocusByPlace(true);  // up / down to the tag above or below, not to the line's first
@@ -140,9 +153,22 @@ void TagCloud::rebuild() {
         row->addView(pill);
         used += w + GAP;
     };
-    for (auto& tag : tag_filter::tags()) {
-        auto* pill = new TagPill(tag, fontSize, width, [this, tag]() { remove(tag); });
-        place(pill, pill->fullWidth());
+    if (of == Of::Tags) {
+        for (auto& tag : tag_filter::tags()) {
+            const float seconds = tag_filter::isStubborn(tag) ? STUBBORN_SECONDS : HOLD_SECONDS;
+            auto* pill = new TagPill(tag, fontSize, width, seconds, tr("tags/hold_hint"), [this, tag]() { remove(tag); });
+            place(pill, pill->fullWidth());
+        }
+    } else {
+        for (auto& category : tag_filter::categories()) {
+            auto* pill = new TagPill(category.name, fontSize, width, HOLD_SECONDS, tr("filter/category_hold_hint"), [this, id = category.id]() {
+                tag_filter::removeCategory(id);
+                rebuild();
+            });
+            place(pill, pill->fullWidth());
+        }
+        // The focus needs a place on the page: without it B would do nothing.
+        if (!row) rows->addView(new EmptyNote(tr("filter/no_categories"), fontSize));
     }
     if (add) {
         if (add->hasParent()) add->getParent()->removeView(add, false);
@@ -193,14 +219,18 @@ void openTagKeyboard(std::function<void()> changed) {
     Application::pushActivity(*screen);
 }
 
+Label* makeAbout(const std::string& text, float width) {
+    auto* about = makeLabel(text, 18, theme::muted(), false);
+    about->setLineHeight(1.4f);
+    about->setWidth(width);
+    about->setMargins(8, 0, 24, 0);
+    return about;
+}
+
 class TagFilterView : public Box {
 public:
     explicit TagFilterView(float width) : Box(Axis::COLUMN) {
-        auto* about = makeLabel(tr("tags/about"), 18, theme::muted(), false);
-        about->setLineHeight(1.4f);
-        about->setWidth(width);
-        about->setMargins(8, 0, 24, 0);
-        addView(about);
+        addView(makeAbout(tr("tags/about"), width));
         cloud = new TagCloud(width, 20, [this]() {
             openTagKeyboard([this, weak = std::weak_ptr<bool>(alive)]() {
                 if (weak.lock()) cloud->rebuild();
@@ -290,5 +320,18 @@ void showHideTags(const std::vector<std::string>& streamTags) {
 }
 
 View* createTagFilter(float width) { return new TagFilterView(width); }
+
+View* createCategoryFilter(float width) {
+    auto* view = new Box(Axis::COLUMN);
+    view->addView(makeAbout(tr("filter/categories_about"), width));
+    view->addView(new TagCloud(width, 20, nullptr, TagCloud::Of::Categories));
+    return view;
+}
+
+void askHideCategory(const tag_filter::Category& category) {
+    auto* alert = new Alert(tr("filter/hide_question", category.name), tr("filter/hide_note"));
+    alert->addAction(tr("filter/hide"), [category]() { tag_filter::addCategory(category); });
+    alert->open();
+}
 
 }  // namespace twns

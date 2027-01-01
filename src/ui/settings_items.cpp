@@ -676,11 +676,17 @@ SettingItem recordMotion() {
 }
 
 // Опції › «Фільтр за тегами».
-SettingItem tagFilter() {
-    SettingItem list;
-    list.kind = Kind::Custom;
-    list.makeView = []() { return createTagFilter(MainActivity::pageWidth()); };
-    return group(tr("tags/title"), "filter", [list]() { return std::vector<SettingItem>{list}; });
+SettingItem filter() {
+    const auto page = [](const std::string& title, const std::string& icon, brls::View* (*make)(float)) {
+        SettingItem list;
+        list.kind = Kind::Custom;
+        list.makeView = [make]() { return make(MainActivity::pageWidth()); };
+        return group(title, icon, [list]() { return std::vector<SettingItem>{list}; });
+    };
+    return group(tr("filter/title"), "filter", [page]() {
+        return std::vector<SettingItem>{page(tr("tags/title"), "filter", createTagFilter),
+                                        page(tr("filter/categories_title"), "grid", createCategoryFilter)};
+    });
 }
 
 // Опції › «Надіслати журнал», under «Про програму»: only with a key on the card.

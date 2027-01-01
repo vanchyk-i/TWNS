@@ -48,7 +48,7 @@ private:
             }),
             si::group(tr("settings/interface"), "grid", []() { return si::interfaceFonts(); }),
             si::group(tr("settings/features"), "grid", []() { return si::features(); }),
-            si::tagFilter(),
+            si::filter(),
             si::motion(),
             si::group(tr("settings/account"), "profile", []() { return si::account(); }),
             si::group(tr("settings/about"), "info", []() { return si::about(); }),

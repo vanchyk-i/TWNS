@@ -149,7 +149,7 @@ void PlayerActivity::updateRaid() {
         if (keyboard) layoutKeyboard();
     }
     if (!wanted) return;
-    if (raidStarted && Application::getActivitiesStack().back() == this) return followRaid();
+    if (raidStarted && onTop()) return followRaid();
     if (!raidBanner) {
         hideShare();
         raidShown = raid->id;
@@ -209,7 +209,7 @@ void PlayerActivity::followRaid() {
     // is gone, for both use the same mpv.
     brls::sync([this, weak = std::weak_ptr<bool>(alive), stream]() {
         if (!weak.lock()) return;
-        if (Application::getActivitiesStack().back() != this) {  // a window has opened: after it
+        if (!onTop()) {  // a window has opened: after it
             leaving = false;
             return;
         }

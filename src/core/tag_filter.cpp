@@ -87,6 +87,39 @@ bool hides(const std::vector<std::string>& streamTags) {
     return std::any_of(streamTags.begin(), streamTags.end(), [&](const std::string& t) { return hidden.count(lower(t)) > 0; });
 }
 
+// Kept as pairs [id, name]: the name is for the list in the options.
+std::vector<Category> categories() {
+    std::vector<Category> out;
+    for (auto& pair : Settings::instance().get<std::vector<std::vector<std::string>>>(key::CATEGORY_FILTER, {}))
+        if (pair.size() == 2) out.push_back({pair[0], pair[1]});
+    return out;
+}
+
+static void saveCategories(const std::vector<Category>& list) {
+    std::vector<std::vector<std::string>> pairs;
+    for (auto& c : list) pairs.push_back({c.id, c.name});
+    Settings::instance().set(key::CATEGORY_FILTER, pairs);
+}
+
+void addCategory(const Category& category) {
+    if (category.id.empty() || hidesCategory(category.id)) return;
+    auto list = categories();
+    list.push_back(category);
+    saveCategories(list);
+}
+
+void removeCategory(const std::string& id) {
+    auto list = categories();
+    list.erase(std::remove_if(list.begin(), list.end(), [&](const Category& c) { return c.id == id; }), list.end());
+    saveCategories(list);
+}
+
+bool hidesCategory(const std::string& id) {
+    if (id.empty()) return false;
+    const auto list = categories();
+    return std::any_of(list.begin(), list.end(), [&](const Category& c) { return c.id == id; });
+}
+
 bool isStubborn(const std::string& tag) { return lower(tag) == STUBBORN; }
 
 const char* chatText() { return brls::Label::substitute ? CHAT_GLORY : nullptr; }
@@ -95,7 +128,7 @@ void applyLabels() {
     bool gone = !hides({STUBBORN});
     if (gone) {
         kept.clear();
-        for (const char* k : {"nav/settings", "tags/title", "tags/about", "tags/panel", "tags/keyboard_title", "tags/hold_hint", "tags/exists"})
+        for (const char* k : {"nav/settings", "filter/title", "tags/title", "tags/about", "tags/panel", "tags/keyboard_title", "tags/hold_hint", "tags/exists"})
             kept.insert(tr(k));
         for (auto& t : tags()) kept.insert(t);
     }

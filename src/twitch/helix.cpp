@@ -73,9 +73,11 @@ std::vector<Stream> parseStreams(const json& j) {
     return out;
 }
 
-// Streams with a tag of the filter.
-void dropHidden(std::vector<Stream>& streams) {
-    streams.erase(std::remove_if(streams.begin(), streams.end(), [](const Stream& s) { return tag_filter::hides(s.tags); }), streams.end());
+// Streams with a tag or a category of the filter. `inCategory`: on the page of a category, opened
+// on purpose (found by searching), its own streams stay.
+void dropHidden(std::vector<Stream>& streams, bool inCategory = false) {
+    const auto hidden = [&](const Stream& s) { return tag_filter::hides(s.tags) || (!inCategory && tag_filter::hidesCategory(s.gameId)); };
+    streams.erase(std::remove_if(streams.begin(), streams.end(), hidden), streams.end());
 }
 
 std::string me() { return Auth::instance().session().userId; }
@@ -132,7 +134,7 @@ Found<Stream> topStreams(int count, const std::string& gameId, const std::string
         auto j = portion("streams?first=" + std::to_string(n == 0 ? count : MOST_AT_ONCE) + query + from(found.next), found.list.empty());
         if (j.is_null()) break;  // `next` stays, to go on from there
         auto streams = parseStreams(j);
-        dropHidden(streams);
+        dropHidden(streams, !gameId.empty());
         found.list.insert(found.list.end(), streams.begin(), streams.end());
         found.next = nextPage(j, found.next);
         if (found.next.empty() || (int)found.list.size() * 2 >= count) break;
@@ -145,7 +147,8 @@ Found<Stream> topStreams(int count, const std::string& gameId, const std::string
 Found<Game> topGames(int count, const std::string& after) {
     auto j = request("games/top?first=" + std::to_string(count) + from(after));
     Found<Game> found;
-    for (auto& g : j["data"]) found.list.push_back({str(g, "id"), str(g, "name"), str(g, "box_art_url"), -1});
+    for (auto& g : j["data"])
+        if (!tag_filter::hidesCategory(str(g, "id"))) found.list.push_back({str(g, "id"), str(g, "name"), str(g, "box_art_url"), -1});
     found.next = nextPage(j, after);
     return found;
 }
@@ -334,7 +337,7 @@ std::string searchPath(const char* what, const std::string& query, int count, co
 }  // namespace
 
 Found<Channel> searchChannels(const std::string& query, int count, const std::string& after) {
-    constexpr int PORTIONS = 10;  // at most, when the tag filter hides most of what comes
+    constexpr int PORTIONS = 10;  // at most, when the filter hides most of what comes
     Found<Channel> found;
     found.next = after;
     for (int n = 0; n < PORTIONS; n++) {
@@ -348,7 +351,7 @@ Found<Channel> searchChannels(const std::string& query, int count, const std::st
             ch.title = str(c, "title");
             ch.thumbnailUrl = str(c, "thumbnail_url");
             ch.isLive = c.value("is_live", false);
-            if (ch.isLive && tag_filter::hides(tagsOf(c))) continue;
+            if (ch.isLive && (tag_filter::hides(tagsOf(c)) || tag_filter::hidesCategory(str(c, "game_id")))) continue;
             found.list.push_back(ch);
         }
         found.next = nextPage(j, found.next);

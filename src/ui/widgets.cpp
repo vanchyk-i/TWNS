@@ -335,15 +335,28 @@ static void makeCardFocusable(Box* card) {
     card->setHighlightPadding(4);
 }
 
-// What a held card offers.
-static void openCardMenu(const twitch::Stream& stream) {
-    std::vector<SortChoice> rows = {{"channel", tr("common/channel_page"), "", SortIcon::Default, "profile"}};
-    if (std::any_of(stream.tags.begin(), stream.tags.end(), [](const std::string& tag) { return !tag_filter::isStubborn(tag); }))
+void openStreamMenu(const twitch::Stream& stream, bool withChannel) {
+    std::vector<SortChoice> rows;
+    std::vector<std::function<void()>> actions;
+    if (withChannel) {
+        rows.push_back({"channel", tr("common/channel_page"), "", SortIcon::Default, "profile"});
+        actions.push_back([login = stream.userLogin]() { nav::openChannel(login); });
+    }
+    if (std::any_of(stream.tags.begin(), stream.tags.end(), [](const std::string& tag) { return !tag_filter::isStubborn(tag); })) {
         rows.push_back({"tags", tr("tags/hide_title"), "", SortIcon::Default, "filter"});
-    openChoices(rows, "", [login = stream.userLogin, tags = stream.tags](int row) {
-        if (row == 0) nav::openChannel(login);
-        else showHideTags(tags);
-    });
+        actions.push_back([tags = stream.tags]() { showHideTags(tags); });
+    }
+    if (!stream.gameId.empty()) {
+        // Hidden already, and the page not refreshed since: the same row brings it back.
+        const bool hidden = tag_filter::hidesCategory(stream.gameId);
+        rows.push_back({"category", tr(hidden ? "filter/show_category" : "filter/hide_category"), stream.gameName, SortIcon::Default, "grid"});
+        actions.push_back([hidden, category = tag_filter::Category{stream.gameId, stream.gameName}]() {
+            if (hidden) tag_filter::removeCategory(category.id);
+            else askHideCategory(category);
+        });
+    }
+    if (rows.empty()) return toast(tr("filter/nothing_to_hide"));
+    openChoices(rows, "", [actions](int row) { actions[row](); });
 }
 
 void HoldableBox::onTapOrHold(std::function<void()> tap, std::function<void()> hold) {
@@ -463,7 +476,7 @@ StreamCard::StreamCard(const twitch::Stream& s, float width) : HoldableBox(Axis:
 
     onTapOrHold([this]() {
         if (onOpen) onOpen(stream);
-    }, [this]() { openCardMenu(stream); });
+    }, [this]() { openStreamMenu(stream); });
 }
 
 void StreamCard::onFocusGained() {
