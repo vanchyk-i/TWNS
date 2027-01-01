@@ -204,7 +204,6 @@ inline const char* FONT_MAIN = "font_main";            // int percent
 inline const char* FONT_CAPTION = "font_caption";      // int percent
 inline const char* KEYBOARD_VIBRATION = "keyboard_vibration";  // bool (old, before 0.5.0)
 inline const char* KEYBOARD_VIBRATION_LEVEL = "keyboard_vibration_level";  // 0 off … 4 very strong
-inline const char* ATTACHED_VIBRATION = "attached_vibration";  // both Joy-Con on the console: this many tenths weaker, 10..20
 inline const char* KEYBOARD_VIBRATION_MS = "keyboard_vibration_ms";        // pulse length, ms
 inline const char* KEYBOARD_VIBRATION_HZ = "keyboard_vibration_hz";        // pulse pitch, Hz
 inline const char* WATCH_HISTORY = "watch_history";      // string, logins of the last watched streams, newest first, comma-separated

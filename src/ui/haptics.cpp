@@ -27,8 +27,8 @@ void pulse() {
     if (!input) return;
     float amplitude = AMPLITUDE[level];
     // On the rails the two Joy-Con shake the whole console, which is felt (and heard) more.
-    if (input->bothJoyConsAttached())
-        amplitude /= std::clamp(s.get<int>(key::ATTACHED_VIBRATION, 20), 10, 20) / 10.0f;
+    constexpr float WEAKER_ATTACHED = 1.5f;
+    if (input->bothJoyConsAttached()) amplitude /= WEAKER_ATTACHED;
     static uint64_t generation = 0;
     uint64_t mine = ++generation;
     // The lower band an octave down and weak: body without the buzz.
