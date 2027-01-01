@@ -26,7 +26,7 @@ constexpr Time FLASH = 160000;       // a typed key stays lit this long
 constexpr Time DOUBLE_PRESS = 600000;  // Shift twice: Caps Lock
 constexpr float ROW_PAD = 8;         // around the extra symbols
 constexpr float SIGN_SIZE = LETTER_SIZE * 1.6f;  // in the bubble over a key
-constexpr float BUBBLE_GAP = 4;      // from the bubble, as high as the key, to the key
+constexpr float BUBBLE_GAP = 4;      // from the bubble, as high as a letter's key, to the key
 constexpr float GROWN = 1.2f;        // a key pressed with a button or the pointer
 
 // The last language is kept while the app runs; the interface's own first.
@@ -580,7 +580,7 @@ void KeyGrid::drawRisen(NVGcontext* vg, float x, float y, const Rect& top, const
 
 // A finger hides the key it is on: what it types stands above.
 void KeyGrid::drawBubble(NVGcontext* vg, float x, float y, const Key& k, const std::string& sign) {
-    const Rect top(k.x, k.y - BUBBLE_GAP - k.h, k.w, k.h);
+    const Rect top(k.x, k.y - BUBBLE_GAP - keys::KEY_HEIGHT, k.w, keys::KEY_HEIGHT);
     drawRisen(vg, x, y, top, k);
     text(vg, sign, x + top.getMidX(), y + top.getMidY() + 1, SIGN_SIZE, a(theme::text()), NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
 }
