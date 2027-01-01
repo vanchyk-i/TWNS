@@ -63,12 +63,14 @@ private:
 };
 
 /// Under the picture, `top` lower and `bottom` higher than all the room there.
+/// Under the picture, or the whole height when it is hidden.
 void coverSide(View* view, float left, float top = 0, float bottom = 0) {
+    top += keyboardPictureHeight();
     view->setPositionType(PositionType::ABSOLUTE);
     view->setPositionLeft(left);
-    view->setPositionTop(SIDE_VIDEO_H + top);
+    view->setPositionTop(top);
     view->setWidth(SIDE_W);
-    view->setHeight(720 - SIDE_VIDEO_H - top - bottom);
+    view->setHeight(720 - top - bottom);
 }
 
 void showView(View* view, bool on) {
@@ -602,6 +604,14 @@ void PlayerActivity::openKeyboard(bool withEmotes) {
         setKeyboardOnLeft(!keyboardOnLeft());
         applyLayout();
     };
+    options.videoHidden = keyboardHidesVideo();
+    options.onVideo = [this]() {
+        const bool hide = !keyboardHidesVideo();
+        Settings::instance().set(key::KEYBOARD_HIDES_VIDEO, hide);
+        keyboard->setVideoHidden(hide);
+        applyLayout();
+        if (settingsList) placeSettings();  // the window of the text size stands beside the chat's top
+    };
     options.onSide = [this]() {
         if (emoteListShown) Application::giveFocus(emoteList->getDefaultFocus());
         else openRewards();
@@ -677,6 +687,7 @@ void PlayerActivity::layoutKeyboard() {
     keyboard->setPositionLeft(onLeft ? 0 : SIDE_W);
     keyboard->setMirrored(onLeft);
     sideVideo->setPositionLeft(side);
+    showView(sideVideo, !keyboardHidesVideo());
     bool replies = threadPanel && !threadFolded;
     showView(emoteList, emoteListShown);
     showView(threadStrip, !emoteListShown);

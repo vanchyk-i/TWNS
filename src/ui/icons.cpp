@@ -166,6 +166,28 @@ void moveAside(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolo
     stroke(vg, width, color);
 }
 
+void player(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor color, NVGcolor behind, bool off) {
+    const float h = r * 0.8f, play = r * 0.3f, playY = cy - h * 0.25f, buttonsY = cy + h * 0.55f;
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, cx - r, cy - h, r * 2, h * 2, r * 0.25f);
+    stroke(vg, width, color);
+    nvgBeginPath(vg);
+    nvgMoveTo(vg, cx - play * 0.8f, playY - play);
+    nvgLineTo(vg, cx + play, playY);
+    nvgLineTo(vg, cx - play * 0.8f, playY + play);
+    nvgClosePath(vg);
+    for (float dx : {-0.5f, 0.0f, 0.5f}) nvgCircle(vg, cx + r * dx, buttonsY, width * 0.55f);
+    nvgFillColor(vg, color);
+    nvgFill(vg);
+    if (!off) return;
+    for (bool gap : {true, false}) {
+        nvgBeginPath(vg);
+        nvgMoveTo(vg, cx - r, cy + r);
+        nvgLineTo(vg, cx + r, cy - r);
+        stroke(vg, gap ? width * 3 : width, gap ? behind : color);
+    }
+}
+
 void reply(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor color) {
     float left = cx - r;
     nvgBeginPath(vg);

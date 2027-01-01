@@ -218,6 +218,7 @@ inline const char* CHAT_RULES_SEEN = "chat_rules_seen";  // {channel login: Unix
 inline const char* CHAT_HIDE_KEYBOARD = "chat_hide_keyboard";  // bool: the keyboard closes once a message is sent
 inline const char* TAG_FILTER = "tag_filter";          // [string]: streams with these tags are not shown
 inline const char* KEYBOARD_SIDE = "keyboard_side";    // "right" / "left": where it was last moved to
+inline const char* KEYBOARD_HIDES_VIDEO = "keyboard_hides_video";  // bool: no picture of the stream beside the keyboard
 inline const char* TUTORIAL_SHOWN = "tutorial_shown";   // bool: the tutorial has opened by itself once
 inline const char* GRIP_SHOWN = "grip_shown";           // bool: the picture of how to hold a Joy-Con has been shown
 inline const char* BUTTON_HINTS = "button_hints";       // bool: the strip of button hints at the bottom

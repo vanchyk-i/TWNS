@@ -20,8 +20,8 @@ class TextField;
 
 /// The on-screen keyboard with its header and text field: 70 % of the screen; what lies
 /// beside it is up to the owner (keyboard.hpp has a ready screen).
-/// Buttons: B back, «+» submit, Y erase, the right stick the cursor, «−» the other
-/// side of the screen, X the list beside the keyboard or what the owner gives it.
+/// Buttons: B back, «+» submit, Y erase, the right stick the cursor, «−» the picture
+/// beside the keyboard, or the other side of the screen where there is none, X the list beside the keyboard or what the owner gives it.
 class KeyboardPane : public brls::Box {
 public:
     static constexpr float WIDTH = 896;
@@ -42,6 +42,10 @@ public:
         /// touch or a button's handler.
         std::function<void()> onClose;
         std::function<void()> onMove;
+        /// Hides or shows the stream's picture beside the keys: a button before the title and
+        /// «−», which then does not change the side. null: no picture there.
+        std::function<void()> onVideo;
+        bool videoHidden = false;
         std::function<void()> onRewards;  // null: no button for the channel's rewards
         /// Closes what lies over the keys (B and «+» do that first); false: nothing did.
         std::function<bool()> uncover;
@@ -62,6 +66,7 @@ public:
     /// The pane is on the left of the screen: the header is mirrored, the title stays
     /// next to what lies beside the keyboard.
     void setMirrored(bool on);
+    void setVideoHidden(bool hidden);
     void setMaxLength(size_t length);
     void setText(const std::string& text);
     std::string text() const { return buffer.text(); }
@@ -117,6 +122,7 @@ private:
     HeaderButton* closeButton;
     HeaderButton* moveButton;
     RewardsButton* rewardsButton = nullptr;
+    HeaderButton* videoButton = nullptr;
     brls::Label* counter;
     TextField* field;
     brls::Box* pasteButton = nullptr;

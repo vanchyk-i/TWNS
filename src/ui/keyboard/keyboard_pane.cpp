@@ -147,9 +147,15 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
         rewardsButton = new RewardsButton([this]() { options.onRewards(); });
         addView(rewardsButton);
     }
+    if (options.onVideo) {
+        videoButton = new HeaderButton(
+            [this](NVGcontext* vg, float cx, float cy, NVGcolor color) { icons::player(vg, cx, cy, 14, 2.4f, color, theme::pill(), options.videoHidden); },
+            [this]() { options.onVideo(); });
+        addView(videoButton);
+    }
     titleRow = new Box(Axis::ROW);
     titleRow->setAlignItems(AlignItems::CENTER);
-    titleRow->setWidth(TITLE_W);
+    titleRow->setWidth(videoButton ? TITLE_W - HeaderButton::SIZE - HEADER_GAP : TITLE_W);
     titleRow->setHeight(HeaderButton::SIZE);
     place(titleRow, MARGIN, 10);
     title = makeLabel(options.title, 22, theme::text());
@@ -257,7 +263,8 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
     });
     action(BUTTON_Y, [this]() { keys->holdErase(BUTTON_Y); });
     action(BUTTON_BACK, [this]() {
-        if (options.onMove) options.onMove();
+        if (options.onVideo) options.onVideo();
+        else if (options.onMove) options.onMove();
     });
     action(BUTTON_X, [this]() {
         if (brls::pointerLeads) space();
@@ -292,7 +299,7 @@ std::vector<hint_strip::Hint> KeyboardPane::buttonHints() const {
     if (brls::pointerLeads) return withStick({{"+", submit}, {"X", tr("keyboard/space")}, {"Y", tr("keyboard/backspace")}, {"B", back}}, stickSteps());
     if (!holdsFocus()) return withStick({{"X", tr("keyboard/to_keys")}}, stickSteps());
     return withStick({{"+", submit}, {"Y", tr("keyboard/backspace")}, {"B", back}, {"X", options.sideName ? options.sideName() : tr("keyboard/to_list")},
-                      {joycon::MINUS, tr("keyboard/other_side")}}, stickSteps());
+                      {joycon::MINUS, tr(options.onVideo ? "keyboard/video" : "keyboard/other_side")}}, stickSteps());
 }
 
 EditBuffer::Lookup KeyboardPane::lookup() const {
@@ -461,8 +468,15 @@ void KeyboardPane::setMirrored(bool on) {
     put(moveButton, moveAt);
     if (rewardsButton) put(rewardsButton, rewardsAt);
     put(counter, counterAt);
-    titleRow->setPositionLeft(on ? View::AUTO : MARGIN);
-    titleRow->setPositionRight(on ? MARGIN : View::AUTO);
+    // The picture's button stands at the picture's side, the title after it.
+    float titleAt = MARGIN;
+    if (videoButton) {
+        videoButton->setPositionLeft(on ? View::AUTO : MARGIN);
+        videoButton->setPositionRight(on ? MARGIN : View::AUTO);
+        titleAt += STEP;
+    }
+    titleRow->setPositionLeft(on ? View::AUTO : titleAt);
+    titleRow->setPositionRight(on ? titleAt : View::AUTO);
     titleRow->setJustifyContent(on ? JustifyContent::FLEX_END : JustifyContent::FLEX_START);
 }
 
@@ -471,6 +485,11 @@ void KeyboardPane::setTitle(const std::string& text, std::function<void()> giveU
     onCancel = std::move(giveUp);
     if (!onCancel && Application::getCurrentFocus() == cancel) focusKeys();
     cancel->setVisibility(onCancel ? Visibility::VISIBLE : Visibility::GONE);
+    Application::requestFrame();
+}
+
+void KeyboardPane::setVideoHidden(bool hidden) {
+    options.videoHidden = hidden;
     Application::requestFrame();
 }
 

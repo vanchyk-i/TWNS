@@ -23,6 +23,9 @@ void plus(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor co
 void move(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor color);
 /// Two arrows: to the other side.
 void moveAside(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor color);
+/// The player: its picture with «play» and the buttons under it; `off`: crossed out, the
+/// gap along the line in the colour of what lies behind.
+void player(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor color, NVGcolor behind, bool off);
 /// The arrow back to an answered message.
 void reply(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor color);
 /// Points down; right when `closed`.
