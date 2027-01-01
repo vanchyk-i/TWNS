@@ -20,7 +20,7 @@ class TextField;
 
 /// The on-screen keyboard with its header and text field: 70 % of the screen; what lies
 /// beside it is up to the owner (keyboard.hpp has a ready screen).
-/// Buttons: B back, «+» submit, Y erase, the right stick and ZL / ZR the cursor, «−» the other
+/// Buttons: B back, «+» submit, Y erase, the right stick the cursor, «−» the other
 /// side of the screen, X the list beside the keyboard or what the owner gives it.
 class KeyboardPane : public brls::Box {
 public:

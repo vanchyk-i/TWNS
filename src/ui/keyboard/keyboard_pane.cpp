@@ -256,8 +256,6 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
         if (!uncovered()) keys->holdSubmit(BUTTON_START);
     });
     action(BUTTON_Y, [this]() { keys->holdErase(BUTTON_Y); });
-    action(BUTTON_LT, [this]() { buffer.home(), changed(); });
-    action(BUTTON_RT, [this]() { buffer.end(), changed(); });
     action(BUTTON_BACK, [this]() {
         if (options.onMove) options.onMove();
     });

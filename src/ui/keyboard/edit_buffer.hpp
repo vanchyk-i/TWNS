@@ -50,7 +50,6 @@ public:
     void erase();
     void moveTo(size_t cell);
     void step(int cells);
-    void home() { moveTo(0); }
     void end() { moveTo(content.size()); }
     /// The name being typed after a colon at the start of a word ("" if none).
     std::string colonName() const;
