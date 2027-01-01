@@ -35,6 +35,7 @@ namespace {
 /// Beside the keyboard: the picture on top, the chat under it.
 constexpr float SIDE_W = KeyboardPane::SIDE_WIDTH;
 constexpr float SIDE_VIDEO_H = SIDE_W * 9 / 16;
+constexpr float RAID_ROOM = 172;  // over the chat with the picture hidden, for the raid's banner
 constexpr float SIDE_NOTE_MAX = 240, SIDE_NOTE_PAD = 14;
 constexpr float THREAD_STRIP_H = 52;
 constexpr size_t MESSAGE_MAX = 500, REWARD_TEXT_MAX = 200;
@@ -63,9 +64,7 @@ private:
 };
 
 /// Under the picture, `top` lower and `bottom` higher than all the room there.
-/// Under the picture, or the whole height when it is hidden.
-void coverSide(View* view, float left, float top = 0, float bottom = 0) {
-    top += keyboardPictureHeight();
+void coverSide(View* view, float left, float top, float bottom = 0) {
     view->setPositionType(PositionType::ABSOLUTE);
     view->setPositionLeft(left);
     view->setPositionTop(top);
@@ -644,6 +643,14 @@ void PlayerActivity::openKeyboard(bool withEmotes) {
         badge->setPositionLeft(10);
         sideVideo->addView(badge);
     }
+    // The hidden picture is still drawn there: under this, and this under the chat.
+    sideBlank = new Box();
+    sideBlank->setPositionType(PositionType::ABSOLUTE);
+    sideBlank->setPositionTop(0);
+    sideBlank->setWidth(SIDE_W);
+    sideBlank->setHeight(SIDE_VIDEO_H);
+    sideBlank->setBackgroundColor(theme::panel());
+    addUnder(root, sideBlank, chatPanel);
     for (View* v : {static_cast<View*>(sideVideo), static_cast<View*>(keyboard)}) addUnder(root, v, gains);
     overlayVisible = false;
     controlsAnim.stop();
@@ -672,12 +679,16 @@ void PlayerActivity::closeKeyboard(bool keepText) {
     if (emoteList) root->removeView(emoteList);
     emoteList = nullptr;
     emoteListShown = false;
-    for (View* v : {static_cast<View*>(sideVideo), static_cast<View*>(keyboard)}) root->removeView(v);
+    for (View* v : {static_cast<View*>(sideBlank), static_cast<View*>(sideVideo), static_cast<View*>(keyboard)}) root->removeView(v);
+    sideBlank = nullptr;
     sideVideo = nullptr;
     keyboard = nullptr;
     chatPanel->setBare(false);
     applyLayout();
 }
+
+// Where the chat beside the keyboard begins: under the picture, or at the top without it.
+float PlayerActivity::sideTop() const { return !keyboardHidesVideo() ? SIDE_VIDEO_H : raidBanner ? RAID_ROOM : 0; }
 
 // The side of the screen the keyboard leaves free (see applyLayout). What is covered is
 // not drawn at all: moving emotes come through whatever lies over them.
@@ -688,6 +699,8 @@ void PlayerActivity::layoutKeyboard() {
     keyboard->setMirrored(onLeft);
     sideVideo->setPositionLeft(side);
     showView(sideVideo, !keyboardHidesVideo());
+    showView(sideBlank, keyboardHidesVideo());
+    sideBlank->setPositionLeft(side);
     bool replies = threadPanel && !threadFolded;
     showView(emoteList, emoteListShown);
     showView(threadStrip, !emoteListShown);
@@ -699,15 +712,16 @@ void PlayerActivity::layoutKeyboard() {
     if (settingsList && onLeft && !fontMenu)
         for (View* v : {static_cast<View*>(emoteList), static_cast<View*>(threadPanel), static_cast<View*>(chatPanel)}) showView(v, false);
     chatPanel->setBare(true);
-    float top = threadStrip ? THREAD_STRIP_H : 0;
+    const float head = sideTop();
+    float top = head + (threadStrip ? THREAD_STRIP_H : 0);
     coverSide(chatPanel, side, top, sideNote ? sideNoteHeight : 0);
     if (threadPanel) coverSide(threadPanel, side, top);
     if (threadStrip) {
-        coverSide(threadStrip, side);
+        coverSide(threadStrip, side, head);
         threadStrip->setHeight(THREAD_STRIP_H);
         threadStrip->folded = threadFolded;
     }
-    if (emoteList) coverSide(emoteList, side);
+    if (emoteList) coverSide(emoteList, side, head);
     if (sideNote) sideNote->setPositionLeft(side);
     for (ChatPanel* p : {chatPanel, threadPanel})
         if (p) p->setSide(!onLeft);

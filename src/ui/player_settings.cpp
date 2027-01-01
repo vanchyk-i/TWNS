@@ -233,7 +233,7 @@ void PlayerActivity::openChatFont() {
 // The whole height at the right edge; only the text size stands beside the chat's button.
 void PlayerActivity::placeSettings() {
     constexpr float FONT_MENU_H = 216;
-    settingsHolder->setPositionTop(fontMenu ? keyboardPictureHeight() : 0);
+    settingsHolder->setPositionTop(fontMenu ? sideTop() : 0);
     settingsHolder->setPositionBottom(fontMenu ? View::AUTO : 0);
     settingsHolder->setHeight(fontMenu ? FONT_MENU_H : View::AUTO);
     const bool toRight = !fontMenu || keyboardOnLeft();

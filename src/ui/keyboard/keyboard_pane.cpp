@@ -194,6 +194,7 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
     place(field, MARGIN, FIELD_Y);
     addView(field);
     field->setButtonHints([this]() { return buttonHints(); }, options.emotes ? PASTE_W + 24 : 18);
+    if (options.emotes) field->setRightRoom(PASTE_W + 12);  // neither text nor drops under «Вставити» and «Копіювати»
     if (options.emotes) {
         pasteButton = new ClipboardButton(icons::paste, [this]() { paste(); });
         copyButton = new ClipboardButton(icons::copy, [this]() { copy(); });
@@ -371,6 +372,7 @@ void KeyboardPane::submitBy(ControllerButton button) { keys->holdSubmit(button);
 
 void KeyboardPane::submit(bool held) {
     buffer.finish(lookup());
+    changed();
     // The handler may close the keyboard, whose key is still being pressed.
     std::weak_ptr<bool> weak = alive;
     brls::sync([this, weak, held, value = buffer.text()]() {

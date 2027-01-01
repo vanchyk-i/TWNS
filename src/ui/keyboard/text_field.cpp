@@ -19,6 +19,7 @@ constexpr float DROP_TIP = DROP * 1.6f;
 constexpr Time HANDLE_SHOWN = 4000000;
 constexpr Time TAP_AGAIN = 400000;    // a touch this soon after the last one and this near to it
 constexpr float TAP_NEAR = 30;        // is the second or the third of a row
+constexpr float TAP_STILL = 12;       // a touch that moves further is a drag, not a tap
 constexpr int BLINK_ON_MS = 550, BLINK_MS = 1000;
 
 void useFont(NVGcontext* vg) {
@@ -127,6 +128,7 @@ void TextField::touchBegins(Point point) {
     grab = Point(0, 0);
     const int taken = takenDrop(point);
     if (taken < 0) return;
+    if (taps == 1) tapAt = 0;  // taking a drop is no tap
     // Dragged by a drop its line stays as far above the finger as it was.
     if (buffer->hasSelection()) {
         drag = Drag::Edge;
@@ -140,6 +142,7 @@ void TextField::touchBegins(Point point) {
 
 void TextField::touch(Point point, TouchPhase phase) {
     if (phase == TouchPhase::START) touchBegins(point);
+    else if (std::hypot(point.x - tapPoint.x, point.y - tapPoint.y) > TAP_STILL) tapAt = 0;
     if (spots.size() == buffer->cells().size()) {  // else the text is newer than its drawing
         const size_t place = placeAt(Point(point.x + grab.x, point.y + grab.y));
         if (drag == Drag::Edge) buffer->extendTo(place);
@@ -277,7 +280,7 @@ void TextField::draw(NVGcontext* vg, float x, float y, float width, float height
 
     nvgSave(vg);
     useFont(vg);
-    inner = Rect(x + PAD_X, y + PAD_Y, width - PAD_X * 2, height - PAD_Y * 2);
+    inner = Rect(x + PAD_X, y + PAD_Y, width - PAD_X * 2 - rightRoom, height - PAD_Y * 2);
     layout(vg, inner.getWidth());
     Spot spot = cursorSpot();
     // The cursor's row stays inside the field.

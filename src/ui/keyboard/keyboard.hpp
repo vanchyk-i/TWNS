@@ -25,8 +25,6 @@ void setKeyboardOnLeft(bool left);
 
 /// The viewer has hidden the stream's picture beside the keyboard; the sound goes on.
 bool keyboardHidesVideo();
-/// How much of the height beside the keyboard the picture takes: none when hidden.
-float keyboardPictureHeight();
 
 /// The keyboard as a screen of its own, with `side` (SIDE_WIDTH wide) beside it. «−» and
 /// the header's button swap the two.

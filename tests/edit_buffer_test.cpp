@@ -5,8 +5,10 @@
 #include <cstdio>
 
 namespace twns::emotes {
-// Here the only emoji is 🙂.
+// Here the only emoji are 🙂 and the two code points of 🇺🇦.
 size_t emojiAt(const std::string& text, size_t pos, std::string& picture) {
+    const size_t flag = sizeof("🇺🇦") - 1;
+    if (text.compare(pos, flag, "🇺🇦") == 0) return picture = "flag", flag;
     if (text.compare(pos, 4, "🙂") != 0) return 0;
     picture = "smile";
     return 4;
@@ -86,6 +88,11 @@ int main() {
     b.selectAll();
     b.insertEmote({"TooLong", "url"});
     check(b.text() == "Kappa", "an emote with no room leaves the text");
+
+    b = with("12345", 5);
+    b.select(1, 2);
+    b.insert("🇺🇦!");
+    check(b.text() == "12345" && b.selected() == "2", "a sign with no room leaves the text");
 
     b = with("а :ka");
     b.select(0, 5);

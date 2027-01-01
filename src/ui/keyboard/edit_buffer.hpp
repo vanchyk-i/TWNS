@@ -70,6 +70,7 @@ public:
 
 private:
     bool removeSelection();
+    bool fitsInstead(size_t length) const;  // of the selection
     size_t wordStart(size_t from) const;
     bool put(Cell cell);
     void remove(size_t from, size_t to);

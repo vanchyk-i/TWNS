@@ -25,7 +25,6 @@ bool keyboardOnLeft() { return Settings::instance().get<std::string>(key::KEYBOA
 void setKeyboardOnLeft(bool left) { Settings::instance().set<std::string>(key::KEYBOARD_SIDE, left ? "left" : "right"); }
 
 bool keyboardHidesVideo() { return Settings::instance().get<bool>(key::KEYBOARD_HIDES_VIDEO, false); }
-float keyboardPictureHeight() { return keyboardHidesVideo() ? 0 : KeyboardPane::SIDE_WIDTH * 9 / 16; }
 
 KeyboardActivity::KeyboardActivity(KeyboardPane::Options options, View* sidePanel) : side(sidePanel) {
     options.onClose = [this]() { close(); };

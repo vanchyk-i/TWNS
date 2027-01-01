@@ -97,6 +97,12 @@ bool EditBuffer::removeSelection() {
     return had;
 }
 
+bool EditBuffer::fitsInstead(size_t length) const {
+    size_t left = used;
+    for (size_t i = selectionFrom(); i < selectionTo(); i++) left -= content[i].length;
+    return left + length <= maxLength;
+}
+
 size_t EditBuffer::wordStart(size_t from) const {
     while (from > 0 && !content[from - 1].space() && !content[from - 1].emote) from--;
     return from;
@@ -122,8 +128,6 @@ void EditBuffer::recognize(size_t from, size_t to, const Lookup& lookup) {
 }
 
 void EditBuffer::insert(const std::string& text, const Lookup& lookup) {
-    if (text.empty()) return;
-    removeSelection();
     size_t pos = 0;
     while (pos < text.size()) {
         Cell cell;
@@ -136,6 +140,8 @@ void EditBuffer::insert(const std::string& text, const Lookup& lookup) {
         pos += bytes;
         if (cell.text == "\n" || cell.text == "\r" || cell.text == "\t") cell.text = " ";
         cell.length = keys::letters(cell.text).size();
+        if (!fitsInstead(cell.length)) return;  // the selection stays too
+        removeSelection();
         if (cell.space()) recognize(wordStart(at), at, lookup);
         if (!put(std::move(cell))) return;
     }
@@ -143,11 +149,9 @@ void EditBuffer::insert(const std::string& text, const Lookup& lookup) {
 
 void EditBuffer::insertEmote(const Emote& emote) {
     Cell cell{emote.name, emote.picture, keys::letters(emote.name).size(), true};
-    size_t freed = 0;
-    for (size_t i = selectionFrom(); i < selectionTo(); i++) freed += content[i].length;
     const size_t place = selectionFrom();
     bool before = place > 0 && !content[place - 1].space();
-    if (used - freed + cell.length + before > maxLength) return;
+    if (!fitsInstead(cell.length + before)) return;
     removeSelection();
     if (before) put({" ", "", 1, false});
     put(std::move(cell));

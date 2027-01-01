@@ -19,6 +19,8 @@ public:
     explicit TextField(EditBuffer* buffer);
     /// Grey text while the field is empty.
     void setHint(const std::string& text) { hint = text; }
+    /// Kept free of text at the field's right side.
+    void setRightRoom(float room) { rightRoom = room; }
     /// The buttons' hints in the field's last line, up to `room` px from its right
     /// side; gone while the text needs that line. Asked in every drawing, may be empty.
     void setButtonHints(std::function<std::vector<hint_strip::Hint>()> hints, float room) {
@@ -59,6 +61,7 @@ private:
     std::string hint;
     std::function<std::vector<hint_strip::Hint>()> buttonHints;
     float hintsRoom = 0;
+    float rightRoom = 0;
     std::vector<Spot> spots;  // of the cells
     int rowCount = 1;
     int laidVersion = -1;
