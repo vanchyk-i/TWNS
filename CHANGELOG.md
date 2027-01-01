@@ -1,5 +1,41 @@
 # TWNS тест: зміни · changes
 
+## 1.0.0.t3
+
+### Українська
+
+**Нове:**
+
+- Кнопка з плеєром на клавіатурі біля чату ховає відео: звук грає далі, а чат займає всю висоту. Те саме робить кнопка «мінус». Вибір зберігається.
+- Виділення тексту в полі клавіатури: два натискання виділяють слово, три весь текст. Краї виділення можна перетягнути.
+- Кнопка «Копіювати» над «Вставити», поки щось виділено.
+- Прибрано опцію «Слабша вібрація на консолі»: з приєднаними джойконами вібрація завжди слабша в 1,5 раза.
+- Прибрано дії ZL і ZR на клавіатурі.
+
+**Виправлення і зміни:**
+
+- Бульбашка й збільшена клавіша зникають одразу, щойно ви відпустили палець чи кнопку.
+- Бульбашка над цифрами така ж висока, як над літерами.
+- Текст у полі більше не заходить під кнопку «Вставити».
+- Бік клавіатури біля чату змінює лише кнопка зі стрілками, бо «мінус» тепер ховає відео.
+
+### English
+
+**New:**
+
+- A player button on the keyboard beside the chat hides the video: the sound plays on and the chat takes the full height. The minus button does the same. The app remembers your choice.
+- Selecting text in the keyboard's field: tap twice for a word, three times for all the text. You can drag both ends of the selection.
+- A Copy button above Paste while text is selected.
+- Removed: the option for weaker vibration on the console. With both Joy-Con attached, vibration is always 1.5 times weaker.
+- Removed: the ZL and ZR actions of the keyboard.
+
+**Fixes and changes:**
+
+- The bubble and the enlarged key disappear as soon as you lift your finger or release the button.
+- The bubble above digits is as tall as the one above letters.
+- Text in the field no longer runs under the Paste button.
+- Only the arrows button moves the keyboard beside the chat to the other side, because the minus button now hides the video.
+
 ## 1.0.0.t2
 
 ### Українська
