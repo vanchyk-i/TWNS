@@ -22,11 +22,10 @@ namespace {
 constexpr float CORNER = 8;
 constexpr float LETTER_SIZE = 34, SPECIAL_SIZE = 25, CORNER_SIZE = 18;
 constexpr float SLACK = 6;           // a touch this far outside the keys still counts
-constexpr Time FLASH = 160000;       // a typed key stays lit this long
 constexpr Time DOUBLE_PRESS = 600000;  // Shift twice: Caps Lock
 constexpr float ROW_PAD = 8;         // around the extra symbols
 constexpr float SIGN_SIZE = LETTER_SIZE * 1.6f;  // in the bubble over a key
-constexpr float BUBBLE_GAP = 4;      // from the bubble, as high as the key, to the key
+constexpr float BUBBLE_GAP = 4;      // from the bubble, as high as a letter's key, to the key
 constexpr float GROWN = 1.2f;        // a key pressed with a button or the pointer
 
 // The last language is kept while the app runs; the interface's own first.
@@ -131,7 +130,6 @@ KeyGrid::KeyGrid(Actions actions, SubmitIcon icon, bool withEmotes)
 
 void KeyGrid::rebuild() {
     presses.clear();
-    flashedSign.clear();
     row.open = false;
     all = keys::rows(page, withEmotes);
     focus.row = std::min(focus.row, (int)all.size() - 1);
@@ -264,12 +262,11 @@ void KeyGrid::release(Press& press) {
     if (!place) return;
     haptics::pulse();
     if (at(place).kind == Kind::Erase) {
-        flash(place, true);
         if (actions.erase) actions.erase();
         return;
     }
     // Runs last: it may rebuild the keys and drop every press.
-    run(place, capitals(), true);
+    run(place, capitals());
 }
 
 void KeyGrid::frame(FrameContext* ctx) {
@@ -286,7 +283,6 @@ void KeyGrid::frame(FrameContext* ctx) {
     eraseStep();
     submitStep();
     if (!presses.empty() || eraseHeld) Application::requestFrame();
-    if (now < flashUntil) Application::requestFrameAt(flashUntil + 1000);
     View::frame(ctx);
 }
 
@@ -298,7 +294,6 @@ void KeyGrid::hold(Press& press) {
     if (at(press.from).kind == Kind::Submit && actions.submitHeld) {
         press.done = true;
         haptics::pulse();
-        flash(press.from);
         return actions.submitHeld();
     }
     if (symbols.empty() || at(press.from).kind != Kind::Text) return;
@@ -306,24 +301,14 @@ void KeyGrid::hold(Press& press) {
         if (press.capital) s = keys::upper(s);
     press.done = true;
     haptics::pulse();
-    flash(press.from);
     if (symbols.size() == 1) typeSymbol(press.typed = symbols[0], replaces);
     else openRow(press, std::move(symbols), replaces);
 }
 
 // --- What keys do ---
 
-void KeyGrid::flash(Place place, bool touched) {
-    flashed = place;
-    flashedSign = face(at(place));
-    flashedByTouch = touched;
-    flashUntil = getCPUTimeUsec() + FLASH;
-    Application::requestFrame();
-}
-
-void KeyGrid::run(Place place, bool capital, bool touched) {
+void KeyGrid::run(Place place, bool capital) {
     const Key& k = at(place);
-    flash(place, touched);
     auto show = [this](Page next) {
         page = next;
         rebuild();
@@ -580,7 +565,7 @@ void KeyGrid::drawRisen(NVGcontext* vg, float x, float y, const Rect& top, const
 
 // A finger hides the key it is on: what it types stands above.
 void KeyGrid::drawBubble(NVGcontext* vg, float x, float y, const Key& k, const std::string& sign) {
-    const Rect top(k.x, k.y - BUBBLE_GAP - k.h, k.w, k.h);
+    const Rect top(k.x, k.y - BUBBLE_GAP - keys::KEY_HEIGHT, k.w, keys::KEY_HEIGHT);
     drawRisen(vg, x, y, top, k);
     text(vg, sign, x + top.getMidX(), y + top.getMidY() + 1, SIGN_SIZE, a(theme::text()), NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
 }
@@ -617,7 +602,6 @@ void KeyGrid::drawRow(NVGcontext* vg, float x, float y) {
 }
 
 void KeyGrid::draw(NVGcontext* vg, float x, float y, float, float, Style, FrameContext*) {
-    bool showFlash = getCPUTimeUsec() < flashUntil;
     // The plates of one colour in one drawing, then all the letters, then all
     // the small symbols (texts alike and in a row become one call too).
     struct Plates {
@@ -629,7 +613,7 @@ void KeyGrid::draw(NVGcontext* vg, float x, float y, float, float, Style, FrameC
         for (int c = 0; c < (int)all[r].size(); c++) {
             const Key& k = all[r][c];
             Place place{r, c};
-            bool lit = showFlash && flashed == place;
+            bool lit = false;
             for (auto& [id, press] : presses) lit |= press.over == place;
             NVGcolor color = k.kind == Kind::Submit                             ? theme::accent()
                              : k.kind == Kind::Text || k.kind == Kind::Space ? theme::pill()
@@ -653,7 +637,7 @@ void KeyGrid::draw(NVGcontext* vg, float x, float y, float, float, Style, FrameC
             const std::string& first = k.variants.front();
             text(vg, capitals() ? keys::upper(first) : first, x + k.x + k.w - 7, y + k.y + 4, CORNER_SIZE, a(theme::muted()), NVG_ALIGN_RIGHT | NVG_ALIGN_TOP);
         }
-    // The keys with signs that are pressed or have just typed, over their neighbours.
+    // The keys with signs that are pressed, over their neighbours; gone once they are let go.
     Place grown;
     auto show = [&](Place place, const std::string& sign, bool touched) {
         const Key& k = at(place);
@@ -662,9 +646,6 @@ void KeyGrid::draw(NVGcontext* vg, float x, float y, float, float, Style, FrameC
         drawGrown(vg, x, y, k, sign);
         grown = place;
     };
-    bool pressedNow = false;
-    for (auto& [id, press] : presses) pressedNow |= press.over == flashed;
-    if (showFlash && !pressedNow && !flashedSign.empty()) show(flashed, flashedSign, flashedByTouch);
     for (auto& [id, press] : presses)
         if (press.over) show(press.over, press.typed.empty() ? face(at(press.over)) : press.typed, id != BUTTON_A_PRESS && id != HAND_FINGER);
     if (isFocused() && Application::getInputType() == InputType::GAMEPAD && !(row.open && row.key == focus)) {

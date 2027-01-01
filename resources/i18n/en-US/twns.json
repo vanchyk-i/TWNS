@@ -443,7 +443,6 @@
         "factory_reset_title": "Reset to factory settings?",
         "cpu_boost": "Processor AutoBoost",
         "cache_size": "Cache size",
-        "vibration_attached": "Weaker vibration on the console",
         "vibration_ms": "Vibration length",
         "vibration_hz": "Vibration pitch",
         "advanced": "Advanced",
@@ -578,7 +577,6 @@
         "keyboard_vibration": "How strongly keys, hold buttons, the message menu and other controls vibrate",
         "cpu_boost": "The processor speeds up while the app, pages and streams open and during an update.",
         "cache_size": "How much space saved pictures (emotes, avatars, banners, category covers) may take on the memory card. When it is full, old avatars and covers are deleted first, then emotes. Default 200 MB",
-        "vibration_attached": "How much weaker the vibration is while both Joy-Con are attached to the console. In your hands they vibrate as usual. 1×: no difference. Default 2×",
         "vibration_ms": "How long one pulse lasts. Shorter is crisper, longer is stronger. Default 30 ms",
         "vibration_hz": "Pitch of the vibration: lower is duller, higher is brighter. Default 125 Hz",
         "low_latency": "About 2 s behind live, like the Twitch website's low latency mode: the player downloads video fragments while they are still being made. Applies from the next connection",
@@ -733,6 +731,7 @@
         "to_letters": "To letters",
         "to_keys": "To the keys",
         "to_list": "To the list",
+        "video": "Video",
         "other_side": "Side",
         "cursor": "Cursor",
         "rewards": "Rewards"

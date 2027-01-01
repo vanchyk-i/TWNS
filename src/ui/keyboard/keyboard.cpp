@@ -24,6 +24,8 @@ const std::string& clipboardText() { return clipboard; }
 bool keyboardOnLeft() { return Settings::instance().get<std::string>(key::KEYBOARD_SIDE, "right") == "left"; }
 void setKeyboardOnLeft(bool left) { Settings::instance().set<std::string>(key::KEYBOARD_SIDE, left ? "left" : "right"); }
 
+bool keyboardHidesVideo() { return Settings::instance().get<bool>(key::KEYBOARD_HIDES_VIDEO, false); }
+
 KeyboardActivity::KeyboardActivity(KeyboardPane::Options options, View* sidePanel) : side(sidePanel) {
     options.onClose = [this]() { close(); };
     options.onMove = [this]() {

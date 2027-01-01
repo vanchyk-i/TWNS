@@ -85,24 +85,29 @@ void place(View* view, float x, float y) {
     view->setPositionTop(y);
 }
 
-class PasteButton : public Box {
+/// «Вставити» and «Копіювати» in the field's corner.
+class ClipboardButton : public Box {
 public:
-    explicit PasteButton(std::function<void()> paste) {
+    using Icon = void (*)(NVGcontext*, float cx, float cy, float r, float stroke, NVGcolor);
+    ClipboardButton(Icon icon, std::function<void()> press) : icon(icon) {
         setWidth(PASTE_W);
         setHeight(PASTE_H);
         setCornerRadius(8);
         setHighlightCornerRadius(10);
         setBackgroundColor(theme::pill());
-        registerClickAction([paste](View*) {
-            paste();
+        registerClickAction([press](View*) {
+            press();
             return true;
         });
         addGestureRecognizer(new TapGestureRecognizer(this));
     }
     void draw(NVGcontext* vg, float x, float y, float w, float h, Style style, FrameContext* ctx) override {
-        icons::paste(vg, x + w / 2, y + h / 2, 13, 2.2f, a(theme::text()));
+        icon(vg, x + w / 2, y + h / 2, 13, 2.2f, a(theme::text()));
         Box::draw(vg, x, y, w, h, style, ctx);
     }
+
+private:
+    Icon icon;
 };
 
 /// The cross after the title: no plate, as high as the line of text.
@@ -147,9 +152,15 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
         rewardsButton = new RewardsButton([this]() { options.onRewards(); });
         addView(rewardsButton);
     }
+    if (options.onVideo) {
+        videoButton = new HeaderButton(
+            [this](NVGcontext* vg, float cx, float cy, NVGcolor color) { icons::player(vg, cx, cy, 14, 2.4f, color, theme::pill(), options.videoHidden); },
+            [this]() { options.onVideo(); });
+        addView(videoButton);
+    }
     titleRow = new Box(Axis::ROW);
     titleRow->setAlignItems(AlignItems::CENTER);
-    titleRow->setWidth(TITLE_W);
+    titleRow->setWidth(videoButton ? TITLE_W - HeaderButton::SIZE - HEADER_GAP : TITLE_W);
     titleRow->setHeight(HeaderButton::SIZE);
     place(titleRow, MARGIN, 10);
     title = makeLabel(options.title, 22, theme::text());
@@ -183,23 +194,22 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
     place(field, MARGIN, FIELD_Y);
     addView(field);
     field->setButtonHints([this]() { return buttonHints(); }, options.emotes ? PASTE_W + 24 : 18);
+    if (options.emotes) field->setRightRoom(PASTE_W + 12);  // neither text nor drops under «Вставити» and «Копіювати»
     if (options.emotes) {
-        pasteButton = new PasteButton([this]() { paste(); });
-        place(pasteButton, WIDTH - MARGIN - PASTE_W - 12, FIELD_Y + FIELD_H - PASTE_H - 12);
-        addView(pasteButton);
-        for (auto button : {BUTTON_NAV_DOWN, BUTTON_NAV_LEFT, BUTTON_NAV_RIGHT, BUTTON_NAV_UP})
-            pasteButton->registerAction("", button, [this, button](View* v) {
-                float middle = v->getX() + PASTE_W / 2;
-                if (button == BUTTON_NAV_UP) {
-                    if (focusCancel()) return true;
-                    if (keys->emotesShown()) picker->enter(false, middle);
-                    else keys->enter(false, middle);
-                } else {
-                    focusBelow(button == BUTTON_NAV_LEFT ? middle - PASTE_W * 1.5f : middle);
-                }
-                return true;
-            }, true, false, SOUND_FOCUS_CHANGE);
+        pasteButton = new ClipboardButton(icons::paste, [this]() { paste(); });
+        copyButton = new ClipboardButton(icons::copy, [this]() { copy(); });
+        float top = FIELD_Y + FIELD_H;
+        for (Box* button : {pasteButton, copyButton}) {
+            top -= PASTE_H + 12;
+            place(button, WIDTH - MARGIN - PASTE_W - 12, top);
+            addView(button);
+            for (auto way : {BUTTON_NAV_DOWN, BUTTON_NAV_LEFT, BUTTON_NAV_RIGHT, BUTTON_NAV_UP})
+                button->registerAction("", way, [this, way](View* v) { return moveFromClipboard(v, way); }, true, false, SOUND_FOCUS_CHANGE);
+        }
+        copyButton->setFocusable(true);
+        copyButton->setVisibility(Visibility::GONE);
     }
+    field->onTouched = [this]() { changed(); };
 
     keys = new KeyGrid(
         {
@@ -256,10 +266,9 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
         if (!uncovered()) keys->holdSubmit(BUTTON_START);
     });
     action(BUTTON_Y, [this]() { keys->holdErase(BUTTON_Y); });
-    action(BUTTON_LT, [this]() { buffer.home(), changed(); });
-    action(BUTTON_RT, [this]() { buffer.end(), changed(); });
     action(BUTTON_BACK, [this]() {
-        if (options.onMove) options.onMove();
+        if (options.onVideo) options.onVideo();
+        else if (options.onMove) options.onMove();
     });
     action(BUTTON_X, [this]() {
         if (brls::pointerLeads) space();
@@ -294,7 +303,7 @@ std::vector<hint_strip::Hint> KeyboardPane::buttonHints() const {
     if (brls::pointerLeads) return withStick({{"+", submit}, {"X", tr("keyboard/space")}, {"Y", tr("keyboard/backspace")}, {"B", back}}, stickSteps());
     if (!holdsFocus()) return withStick({{"X", tr("keyboard/to_keys")}}, stickSteps());
     return withStick({{"+", submit}, {"Y", tr("keyboard/backspace")}, {"B", back}, {"X", options.sideName ? options.sideName() : tr("keyboard/to_list")},
-                      {joycon::MINUS, tr("keyboard/other_side")}}, stickSteps());
+                      {joycon::MINUS, tr(options.onVideo ? "keyboard/video" : "keyboard/other_side")}}, stickSteps());
 }
 
 EditBuffer::Lookup KeyboardPane::lookup() const {
@@ -318,19 +327,22 @@ void KeyboardPane::changed() {
     if (shownVersion == buffer.version()) return;
     shownVersion = buffer.version();
     counter->setText(std::to_string(buffer.length()) + " / " + std::to_string(buffer.limit()));
-    updatePaste();
+    updateClipboardButtons();
     Application::requestFrame();
     if (options.onChange) options.onChange(buffer.text());
 }
 
-void KeyboardPane::updatePaste() {
+void KeyboardPane::updateClipboardButtons() {
     if (!pasteButton) return;
+    const bool copies = buffer.hasSelection();
+    if (!copies && Application::getCurrentFocus() == copyButton) focusKeys();
+    copyButton->setVisibility(copies ? Visibility::VISIBLE : Visibility::GONE);
     pasteButton->setAlpha(canPaste() ? 1.0f : 0.4f);
     pasteButton->setFocusable(canPaste());
 }
 
 void KeyboardPane::clipboardChanged() {
-    updatePaste();
+    updateClipboardButtons();
     Application::requestFrame();
 }
 
@@ -360,6 +372,7 @@ void KeyboardPane::submitBy(ControllerButton button) { keys->holdSubmit(button);
 
 void KeyboardPane::submit(bool held) {
     buffer.finish(lookup());
+    changed();
     // The handler may close the keyboard, whose key is still being pressed.
     std::weak_ptr<bool> weak = alive;
     brls::sync([this, weak, held, value = buffer.text()]() {
@@ -388,6 +401,30 @@ void KeyboardPane::paste() {
     if (clipboardText().empty()) return;
     buffer.insert(clipboardText(), lookup());
     changed();
+}
+
+void KeyboardPane::copy() {
+    if (!buffer.hasSelection()) return;
+    setClipboardText(buffer.selected());
+    clipboardChanged();
+    toast(tr("player/copied"));
+}
+
+// The arrows on «Вставити» and on «Копіювати» over it.
+bool KeyboardPane::moveFromClipboard(View* from, ControllerButton button) {
+    const float middle = from->getX() + PASTE_W / 2;
+    const bool copyShown = copyButton->getVisibility() == Visibility::VISIBLE;
+    if (button == BUTTON_NAV_UP) {
+        if (from == pasteButton && copyShown) Application::giveFocus(copyButton);
+        else if (focusCancel()) return true;
+        else if (keys->emotesShown()) picker->enter(false, middle);
+        else keys->enter(false, middle);
+    } else if (button == BUTTON_NAV_DOWN && from == copyButton && canPaste()) {
+        Application::giveFocus(pasteButton);
+    } else {
+        focusBelow(button == BUTTON_NAV_LEFT ? middle - PASTE_W * 1.5f : middle);
+    }
+    return true;
 }
 
 void KeyboardPane::completeColon(const EmoteCatalog::Emote& emote) {
@@ -436,6 +473,10 @@ bool KeyboardPane::focusAbove(float x) {
         Application::giveFocus(pasteButton);
         return true;
     }
+    if (copyButton && copyButton->getVisibility() == Visibility::VISIBLE && x >= copyButton->getX() - PASTE_W) {
+        Application::giveFocus(copyButton);
+        return true;
+    }
     return focusCancel();
 }
 
@@ -463,8 +504,15 @@ void KeyboardPane::setMirrored(bool on) {
     put(moveButton, moveAt);
     if (rewardsButton) put(rewardsButton, rewardsAt);
     put(counter, counterAt);
-    titleRow->setPositionLeft(on ? View::AUTO : MARGIN);
-    titleRow->setPositionRight(on ? MARGIN : View::AUTO);
+    // The picture's button stands at the picture's side, the title after it.
+    float titleAt = MARGIN;
+    if (videoButton) {
+        videoButton->setPositionLeft(on ? View::AUTO : MARGIN);
+        videoButton->setPositionRight(on ? MARGIN : View::AUTO);
+        titleAt += STEP;
+    }
+    titleRow->setPositionLeft(on ? View::AUTO : titleAt);
+    titleRow->setPositionRight(on ? titleAt : View::AUTO);
     titleRow->setJustifyContent(on ? JustifyContent::FLEX_END : JustifyContent::FLEX_START);
 }
 
@@ -473,6 +521,11 @@ void KeyboardPane::setTitle(const std::string& text, std::function<void()> giveU
     onCancel = std::move(giveUp);
     if (!onCancel && Application::getCurrentFocus() == cancel) focusKeys();
     cancel->setVisibility(onCancel ? Visibility::VISIBLE : Visibility::GONE);
+    Application::requestFrame();
+}
+
+void KeyboardPane::setVideoHidden(bool hidden) {
+    options.videoHidden = hidden;
     Application::requestFrame();
 }
 

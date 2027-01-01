@@ -549,16 +549,7 @@ std::vector<SettingItem> interfaceFonts() {
     };
 }
 
-// Key-press vibration: how much weaker it is with both Joy-Con on the console, its length and
-// pitch; each change plays the click as a preview.
-SettingItem vibrationAttached() {
-    std::vector<SettingOption> times;
-    for (int v = 10; v <= 20; v++) times.push_back({std::to_string(v), decimal(v / 10.0, v % 10 ? 1 : 0) + "×"});
-    return described(asSlider(intChoice(tr("settings/vibration_attached"), key::ATTACHED_VIBRATION, 20, times,
-                                        []() { haptics::pulse(); })),
-                     "vibration_attached");
-}
-
+// Key-press vibration: its length and pitch; each change plays the click as a preview.
 SettingItem vibrationLength() {
     std::vector<SettingOption> ms;
     for (int v : {5, 10, 15, 20, 25, 30, 40, 50, 60}) ms.push_back({std::to_string(v), tr("common/milliseconds", v)});
@@ -751,7 +742,6 @@ std::vector<SettingItem> features(std::function<void()> changed) {
     return {
         described(keyboard, "keyboard"),
         described(vibration, "keyboard_vibration"),
-        vibrationAttached(),
         vibrationLength(),
         vibrationPitch(),
         holdTime(tr("settings/key_hold"), key::KEY_HOLD, 5, "key_hold"),

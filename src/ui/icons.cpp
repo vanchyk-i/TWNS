@@ -104,6 +104,18 @@ void enter(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor co
     stroke(vg, width, color);
 }
 
+void copy(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor color) {
+    const float w = r * 1.2f, h = r * 1.45f, step = r * 0.5f, corner = r * 0.2f;
+    const float left = cx - (w + step) / 2, top = cy - (h + step) / 2;
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, left + step, top + step, w, h, corner);
+    // Of the sheet behind only what the front one leaves free.
+    nvgMoveTo(vg, left, top + h);
+    nvgArcTo(vg, left, top, left + w, top, corner);
+    nvgLineTo(vg, left + w, top);
+    stroke(vg, width, color);
+}
+
 void paste(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor color) {
     nvgBeginPath(vg);
     nvgRoundedRect(vg, cx - r * 0.75f, cy - r * 0.8f, r * 1.5f, r * 1.8f, r * 0.2f);
@@ -164,6 +176,28 @@ void moveAside(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolo
         nvgLineTo(vg, cx + side * (r - head), cy + head);
     }
     stroke(vg, width, color);
+}
+
+void player(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor color, NVGcolor behind, bool off) {
+    const float h = r * 0.8f, play = r * 0.3f, playY = cy - h * 0.25f, buttonsY = cy + h * 0.55f;
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, cx - r, cy - h, r * 2, h * 2, r * 0.25f);
+    stroke(vg, width, color);
+    nvgBeginPath(vg);
+    nvgMoveTo(vg, cx - play * 0.8f, playY - play);
+    nvgLineTo(vg, cx + play, playY);
+    nvgLineTo(vg, cx - play * 0.8f, playY + play);
+    nvgClosePath(vg);
+    for (float dx : {-0.5f, 0.0f, 0.5f}) nvgCircle(vg, cx + r * dx, buttonsY, width * 0.55f);
+    nvgFillColor(vg, color);
+    nvgFill(vg);
+    if (!off) return;
+    for (bool gap : {true, false}) {
+        nvgBeginPath(vg);
+        nvgMoveTo(vg, cx - r, cy + r);
+        nvgLineTo(vg, cx + r, cy - r);
+        stroke(vg, gap ? width * 3 : width, gap ? behind : color);
+    }
 }
 
 void reply(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor color) {

@@ -146,6 +146,7 @@ void PlayerActivity::updateRaid() {
         routeRaidBanner(false);
         root->removeView(raidBanner);
         raidBanner = nullptr;
+        if (keyboard) layoutKeyboard();
     }
     if (!wanted) return;
     if (raidStarted && Application::getActivitiesStack().back() == this) return followRaid();
@@ -161,6 +162,7 @@ void PlayerActivity::updateRaid() {
             return keyboard != nullptr;
         });
         root->addView(raidBanner, root->getChildren().size() - 2);  // under the gains and the menu
+        if (keyboard) layoutKeyboard();
     }
     placeRaidBanner();
     routeRaidBanner(true);
@@ -169,10 +171,10 @@ void PlayerActivity::updateRaid() {
 void PlayerActivity::placeRaidBanner() {
     if (!raidBanner) return;
     float left = video->getMarginLeft(), right = 1280 - video->getMarginRight(), bottom = BANNER_EDGE;
-    if (keyboard) {  // over the small picture beside the keys
+    if (keyboard) {  // over the small picture beside the keys, or in its own place without it
         left = keyboardOnLeft() ? KeyboardPane::WIDTH : 0;
         right = left + KeyboardPane::SIDE_WIDTH;
-        bottom += 720 - KeyboardPane::SIDE_WIDTH * 9 / 16;
+        bottom += 720 - sideTop();
     } else {
         if (overlay->getVisibility() == Visibility::VISIBLE) bottom += std::round(overlay->getHeight() * controlsShown);
         // Beside a chat over the video, whatever its height.

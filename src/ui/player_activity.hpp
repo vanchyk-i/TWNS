@@ -119,6 +119,7 @@ private:
     void openKeyboard(bool withEmotes);
     void closeKeyboard(bool keepText);
     void layoutKeyboard();
+    float sideTop() const;
     void showWriting();
     void showThread();
     void showSideNote();
@@ -133,6 +134,7 @@ private:
     // being answered (folds away under its strip) or emotes for a name being typed; at the
     // bottom the message being answered or the reward's description.
     class SideVideo* sideVideo = nullptr;
+    brls::Box* sideBlank = nullptr;  // in place of the hidden picture
     ChatPanel* threadPanel = nullptr;
     class ThreadStrip* threadStrip = nullptr;
     bool threadFolded = false;

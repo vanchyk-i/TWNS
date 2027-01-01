@@ -29,7 +29,6 @@ SettingItem chatFont(const char* key, std::function<void()> changed = nullptr, c
 void migrateChatSettings();
 std::vector<SettingItem> interfaceFonts();
 /// Key-press vibration length and pitch (general settings › Функції).
-SettingItem vibrationAttached();
 SettingItem vibrationLength();
 SettingItem vibrationPitch();
 std::vector<SettingItem> features(std::function<void()> changed = nullptr);
