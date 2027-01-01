@@ -705,6 +705,11 @@ void PlayerActivity::onContentAvailable() {
     };
     PlayCenter::onToggle = [this, weak]() {
         if (!weak.lock()) return false;
+        if (openLiveOnPlay) {
+            openLiveOnPlay = false;
+            reconnectLive();
+            return true;
+        }
         if (MpvPlayer::instance().state() != MpvPlayer::State::Paused) return false;
         if (playWanted) return true;  // already on its way
         if (reopenOnPlay) {
@@ -822,15 +827,19 @@ void PlayerActivity::openLive(int index) {
     retryWaiting = 0;
     variant = index;
     PlayCenter::fetching = true;  // the spinner, until playVariant()
-    openingOverPicture = MpvPlayer::instance().state() == MpvPlayer::State::Playing;
+    const auto before = MpvPlayer::instance().state();  // Loading: the picture stopped for more of the stream
+    openingOverPicture = !MpvPlayer::instance().paused() && (before == MpvPlayer::State::Playing || before == MpvPlayer::State::Loading);
     updateOverlayExtras();
     const Time began = getCPUTimeUsec();
     auto open = [this, weak = std::weak_ptr<bool>(alive), opening = ++liveOpening, loads = loadCount, began]() {
         if (!weak.lock() || opening != liveOpening) return;  // opened already, or something newer is being opened
         ++liveOpening;
         if (loads != loadCount || rewinding || leaving) return;
-        if (openingOverPicture && MpvPlayer::instance().paused()) {  // paused meanwhile: it stays so until play
+        const auto now = MpvPlayer::instance().state();
+        const bool over = now == MpvPlayer::State::Ended || now == MpvPlayer::State::Error;  // mpv pauses at the end by itself
+        if (openingOverPicture && !over && MpvPlayer::instance().paused()) {  // paused meanwhile: it stays so until play
             PlayCenter::fetching = false;
+            openLiveOnPlay = true;
             return updateOverlayExtras();
         }
         brls::Logger::info("live: waited {} ms for the next piece", (getCPUTimeUsec() - began) / 1000);
@@ -858,7 +867,7 @@ void PlayerActivity::playVariant(int index, bool keepPosition) {
     loadCount++;
     retryWaiting = 0;
     PlayCenter::fetching = false;
-    reopenOnPlay = playWanted = reopening = false;
+    reopenOnPlay = playWanted = reopening = openLiveOnPlay = false;
     variant = index;
     const auto& v = playlist.variants[index];
     brls::Logger::info("play {} {} quality {} ({} options), {}, {}", request.live ? "live" : (request.clipSlug.empty() ? "vod" : "clip"),
@@ -2021,7 +2030,7 @@ void PlayerActivity::askVodLength() {
 
 void PlayerActivity::loadVod(double at) {
     retryWaiting = 0;
-    reopenOnPlay = false;
+    reopenOnPlay = openLiveOnPlay = false;
     reloadingVod = true;
     vodReady = false;
     vodFrom = at;
