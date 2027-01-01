@@ -16,6 +16,7 @@
 #include <atomic>
 #include <clocale>
 #include <ctime>
+#include <utility>
 #include <cstdio>
 
 #ifdef __SWITCH__
@@ -288,10 +289,16 @@ void MpvPlayer::processEvents() {
                 audioRetries = 0;  // the tries count for every opened stream
                 audioRetryPending = false;
                 fileGeneration++;
+                fileLoaded = false;
                 setState(State::Loading);
                 break;
             case MPV_EVENT_FILE_LOADED:
                 if (starting && !steps.loaded) steps.loaded = brls::getCPUTimeUsec();
+                fileLoaded = true;
+                if (seekWhenLoaded >= 0) {
+                    playbackTime = std::exchange(seekWhenLoaded, -1);
+                    seekTo(playbackTime);
+                }
                 break;
             case MPV_EVENT_VIDEO_RECONFIG:  // the first picture came out of the decoder
                 if (starting && steps.loaded && !steps.decoded) steps.decoded = brls::getCPUTimeUsec();
@@ -414,6 +421,8 @@ void MpvPlayer::load(const std::string& url, bool live, double startSeconds, con
     stopped = false;
     playbackTime = 0;
     startAt = startSeconds;
+    fileLoaded = false;
+    seekWhenLoaded = -1;
     totalDuration = 0;
     recorded = 0;
     cacheAhead = 0;
@@ -523,6 +532,7 @@ void MpvPlayer::setPaused(bool paused) {
 
 void MpvPlayer::seekRelative(double seconds) {
     if (!mpv) return;
+    if (!fileLoaded) return seekTo(std::max(0.0, resumePosition() + seconds));
     std::string value = std::to_string(seconds);
     const char* cmd[] = {"seek", value.c_str(), "relative", nullptr};
     mpv_command_async(mpv, 0, cmd);
@@ -530,6 +540,10 @@ void MpvPlayer::seekRelative(double seconds) {
 
 void MpvPlayer::seekTo(double seconds) {
     if (!mpv) return;
+    if (!fileLoaded) {
+        seekWhenLoaded = seconds;
+        return;
+    }
     std::string value = std::to_string(seconds);
     const char* cmd[] = {"seek", value.c_str(), "absolute", nullptr};
     mpv_command_async(mpv, 0, cmd);

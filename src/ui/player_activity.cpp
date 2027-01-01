@@ -1326,7 +1326,7 @@ void PlayerActivity::bumpOverlayTimer() {
         if (!weak.lock() || token != overlayToken) return;
         auto state = MpvPlayer::instance().state();
         if (settingsList || speedWindow || keyboard || state != MpvPlayer::State::Playing) return;
-        if (motion_cursor::present(POINTER_RESTS)) return bumpOverlayTimer();
+        if (motion_cursor::present(POINTER_RESTS) || static_cast<SeekBar*>(seekBar)->held()) return bumpOverlayTimer();
         hideOverlay();
     });
 }
