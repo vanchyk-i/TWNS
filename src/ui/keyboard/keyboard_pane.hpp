@@ -86,6 +86,8 @@ public:
     bool stickMovesCursor = true;
 
 private:
+    bool holdsFocus() const;
+    bool stickSteps() const;  // now
     void changed();
     void space();
     void updatePaste();

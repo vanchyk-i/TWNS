@@ -51,6 +51,9 @@ int main() {
     ChatAccess b;
     b.refusedBanned = b.refusedPhone = true;
     check(b.barrier({}) == Barrier::Banned, "refused: banned");
+    ChatAccess unknown = b;
+    unknown.update({});
+    check(unknown.barrier({}) == Barrier::None, "no answer from Twitch: the next message is sent");
     ChatAccess answer;
     answer.known = true;
     b.update(answer);

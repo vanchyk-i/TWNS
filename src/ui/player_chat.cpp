@@ -549,7 +549,7 @@ void PlayerActivity::askAccess() {
     fetch<twitch::ChatAccess>(
         alive, [login = request.login]() { return twitch::social::chatAccess(login); },
         [this](const twitch::ChatAccess& answer, const std::string&) {
-            if (answer.known) access.update(answer);
+            access.update(answer);
         });
 }
 
@@ -851,6 +851,12 @@ void PlayerActivity::offerEmotes() {
     std::string typed = keyboard->colonName();
     std::vector<EmoteCatalog::Emote> found;
     if (!typed.empty()) found = emoteCatalog->similar(typed, EMOTES_OFFERED);
+    // The rows are made anew, and the list may hide: the focus must not go with them.
+    for (View* v = Application::getCurrentFocus(); v && emoteList; v = v->getParent())
+        if (v == emoteList) {
+            keyboard->focusKeys();
+            break;
+        }
     if (bool was = emoteListShown; was != (emoteListShown = !found.empty()) && emoteList) layoutKeyboard();
     if (!emoteListShown) return;
     if (!emoteList) {

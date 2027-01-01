@@ -33,7 +33,12 @@ struct ChatAccess {
     }
 
     /// A new answer: a ban may be over, the refusals over the phone and the email hold until verified.
+    /// With no answer there is nothing to tell when they end: the next message shows it.
     void update(ChatAccess answer) {
+        if (!answer.known) {
+            refusedBanned = refusedPhone = refusedEmail = false;
+            return;
+        }
         answer.refusedPhone = refusedPhone;
         answer.refusedEmail = refusedEmail;
         *this = answer;

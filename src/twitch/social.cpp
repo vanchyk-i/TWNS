@@ -248,11 +248,13 @@ Rules rules(const std::string& channelLogin) {
 
 ChatAccess chatAccess(const std::string& channelLogin) {
     if (!Auth::twitchApp().loggedIn()) return {};
+    bool partial = false;
     const json d = gql::query("chat access",
                               "query($login: String!) { currentUser { login isEmailVerified isPhoneNumberVerified } "
                               "user(login: $login) { self { banStatus { isPermanent } } chatSettings { accountVerificationOptions { "
                               "isSubscriberExempt isVIPExempt isModeratorExempt emailVerificationMode phoneVerificationMode } } } }",
-                              {{"login", channelLogin}});
+                              {{"login", channelLogin}}, &partial);
+    if (partial) return {};  // a missing "verified" must not stop anyone
     auto& me = at(d, "currentUser");
     if (text(me, "login").empty() || text(me, "login") != Auth::instance().session().login) return {};
     auto yes = [](const json& j, const char* key) {

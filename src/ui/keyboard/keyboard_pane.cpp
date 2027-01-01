@@ -291,12 +291,10 @@ std::vector<hint_strip::Hint> KeyboardPane::buttonHints() const {
                                                                                 : "keyboard/add");
     std::string back = tr(keys->emotesShown() ? "keyboard/to_letters" : "keyboard/close");
     // With a pointing Joy-Con the others do nothing here.
-    if (brls::pointerLeads) return withStick({{"+", submit}, {"X", tr("keyboard/space")}, {"Y", tr("keyboard/backspace")}, {"B", back}}, stickMovesCursor);
-    bool here = false;
-    for (View* v = Application::getCurrentFocus(); v && !here; v = v->getParent()) here = v == this;
-    if (!here) return withStick({{"X", tr("keyboard/to_keys")}}, stickMovesCursor);
+    if (brls::pointerLeads) return withStick({{"+", submit}, {"X", tr("keyboard/space")}, {"Y", tr("keyboard/backspace")}, {"B", back}}, stickSteps());
+    if (!holdsFocus()) return withStick({{"X", tr("keyboard/to_keys")}}, stickSteps());
     return withStick({{"+", submit}, {"Y", tr("keyboard/backspace")}, {"B", back}, {"X", options.sideName ? options.sideName() : tr("keyboard/to_list")},
-                      {joycon::MINUS, tr("keyboard/other_side")}}, stickMovesCursor);
+                      {joycon::MINUS, tr("keyboard/other_side")}}, stickSteps());
 }
 
 EditBuffer::Lookup KeyboardPane::lookup() const {
@@ -405,6 +403,17 @@ void KeyboardPane::frame(FrameContext* ctx) {
     Box::frame(ctx);
 }
 
+bool KeyboardPane::holdsFocus() const {
+    for (View* v = Application::getCurrentFocus(); v; v = v->getParent())
+        if (v == this) return true;
+    return false;
+}
+
+// Not while the stick moves the focus, nor from a list beside the keys.
+bool KeyboardPane::stickSteps() const {
+    return stickMovesCursor && !brls::rightStickNavigation && (brls::pointerLeads || holdsFocus());
+}
+
 // The right stick pushed to a side moves the cursor: once at the push, then on and on.
 void KeyboardPane::stepByStick() {
     constexpr float PUSH = 0.5f;
@@ -416,7 +425,7 @@ void KeyboardPane::stepByStick() {
     if (way != stickWay) stickNext = 0;
     stickWay = way;
     if (!way || now < stickNext) return;
-    if (!stickMovesCursor || keys->rowShown() || Application::getActivitiesStack().back() != getParentActivity()) return;
+    if (!stickSteps() || keys->rowShown() || Application::getActivitiesStack().back() != getParentActivity()) return;
     stickNext = now + (stickNext ? NEXT : FIRST);
     buffer.step(way);
     changed();
