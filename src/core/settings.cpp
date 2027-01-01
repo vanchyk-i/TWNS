@@ -119,6 +119,7 @@ const nlohmann::json* Settings::defaultOf(const std::string& key, bool docked) {
             {key::CHAT_BLUR, true},
             {key::CHAT_BLUR_LEVEL, 20},
             {key::KEYBOARD_VIBRATION_LEVEL, 4},
+            {key::ATTACHED_VIBRATION, 20},
             {key::KEYBOARD_VIBRATION_MS, 30},
             {key::KEYBOARD_VIBRATION_HZ, 125},
             {key::HOLD_TO_LEAVE, true},

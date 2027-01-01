@@ -54,6 +54,8 @@ class SwitchInputManager : public InputManager
 
     void drawCursor(NVGcontext* vg) override;
 
+    /// TWNS: both Joy-Con are on the rails of the console.
+    bool bothJoyConsAttached();
     void sendRumbleRaw(float lowFreq, float highFreq, float lowAmp, float highAmp);
     void sendRumbleRawForDevice(
         unsigned int device,
