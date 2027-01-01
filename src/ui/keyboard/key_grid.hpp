@@ -88,13 +88,12 @@ private:
     void dropTouches();
     void release(Press& press);
     void hold(Press& press);
-    void run(Place place, bool capital, bool touched = false);
+    void run(Place place, bool capital);
     void pressShift();
     void typeSymbol(const std::string& text, bool replace);
     void openRow(Press& press, std::vector<std::string> symbols, bool replaces);
     void selectAt(float x);
     int cellAt(float x) const;
-    void flash(Place place, bool touched = false);
     bool capitals() const { return shifted || capsLock; }
 
     void move(int rows, int columns);
@@ -128,10 +127,6 @@ private:
     SymbolRow row;
     Place focus{2, 4};    // a middle letter: every key is near
     bool rightStickBefore = false;
-    Place flashed;
-    std::string flashedSign;     // what the flashed key has typed
-    bool flashedByTouch = false;
-    brls::Time flashUntil = 0;
     bool shifted = false, capsLock = false;
     brls::Time shiftAt = 0;
 };
