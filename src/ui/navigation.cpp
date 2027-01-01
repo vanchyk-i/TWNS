@@ -66,9 +66,18 @@ static PlayRequest liveRequest(const twitch::Stream& s) {
     return r;
 }
 
+// One player at a time: both would use the same mpv, and only the upper one can be left.
+static void openPlayer(const PlayRequest& request) {
+    if (dynamic_cast<PlayerActivity*>(Application::getActivitiesStack().back())) {
+        brls::Logger::warning("player: one is open already, a second not opened ({})", Application::getLastPress());
+        return;
+    }
+    Application::pushActivity(new PlayerActivity(request));
+}
+
 void playLive(const twitch::Stream& s) {
     remember(s.userLogin);
-    Application::pushActivity(new PlayerActivity(liveRequest(s)));
+    openPlayer(liveRequest(s));
 }
 
 void playRecording(const twitch::Stream& s, const twitch::Video& v) {
@@ -76,7 +85,7 @@ void playRecording(const twitch::Stream& s, const twitch::Video& v) {
     PlayRequest r = liveRequest(s);
     r.recordingId = v.id;
     r.startedAt = s.startedAt.empty() ? v.createdAt : s.startedAt;
-    Application::pushActivity(new PlayerActivity(r));
+    openPlayer(r);
 }
 
 void playVideo(const twitch::Video& v) {
@@ -91,7 +100,7 @@ void playVideo(const twitch::Video& v) {
     } else {
         r.videoId = v.id;  // with the login: the recording's own chat is shown beside it
     }
-    Application::pushActivity(new PlayerActivity(r));
+    openPlayer(r);
 }
 
 void openLogin() {

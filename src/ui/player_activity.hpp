@@ -188,6 +188,7 @@ private:
     bool pointerHere = false, pointerSentAway = false;  // sent away: ZR on the picture or B hid the controls
     void updateMiniProgress();
     void exitPlayer();
+    bool onTop();  // no other screen lies over this one
     bool leaving = false;  // on the way out: nothing new is opened
     void openChannelPage();
     std::vector<SettingItem> settingsRoot();

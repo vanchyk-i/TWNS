@@ -93,6 +93,10 @@ public:
             touch.position = mouse.position;
         }
         if (!enabled || touch.phase == TouchPhase::NONE) return GestureState::FAILED;
+        if (state == GestureState::INTERRUPTED && touch.phase != TouchPhase::START) {
+            picker->dropTouch();
+            return state;
+        }
         picker->touch(touch.phase, touch.position);
         return state = touch.phase == TouchPhase::END ? GestureState::END : GestureState::UNSURE;
     }
@@ -357,6 +361,12 @@ void EmotePicker::touch(TouchPhase phase, Point point) {
     if (phase != TouchPhase::END) return;
     touching = false;
     if (!dragging) tap(point);
+}
+
+void EmotePicker::dropTouch() {
+    touching = dragging = false;
+    pressedAt = 0;
+    speed = 0;
 }
 
 void EmotePicker::tap(Point point) {

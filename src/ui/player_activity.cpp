@@ -66,6 +66,7 @@ PlayerActivity::PlayerActivity(PlayRequest r) : request(std::move(r)) {
     static int opened = 0;
     std::string step = "player opened (" + std::to_string(++opened) + ")";
     sysstats::logMemory(step);
+    brls::Logger::info("{} by {}", step, Application::getLastPress());
 }
 
 PlayerActivity::~PlayerActivity() {
@@ -1380,8 +1381,7 @@ void PlayerActivity::followPointer() {
     if (!gone) return;
     pointerSentAway = false;
     bool playing = MpvPlayer::instance().state() == MpvPlayer::State::Playing;
-    bool onTop = Application::getActivitiesStack().back() == this;
-    if (brls::pointerLeads && overlayVisible && playing && onTop && !settingsList && !speedWindow && !keyboard) hideOverlay();
+    if (brls::pointerLeads && overlayVisible && playing && onTop() && !settingsList && !speedWindow && !keyboard) hideOverlay();
 }
 
 void PlayerActivity::tick() {
@@ -2079,8 +2079,14 @@ void PlayerActivity::goLive() {
     loadPlaylist();
 }
 
+bool PlayerActivity::onTop() { return Application::getActivitiesStack().back() == this; }
+
 void PlayerActivity::exitPlayer() {
     if (leaving) return;  // already on the way: the raid's move, or B twice
+    if (!onTop()) {  // popActivity() would take away what lies over it, and this one could not be left again
+        brls::Logger::warning("player: not leaving, another screen lies over it ({})", Application::getLastPress());
+        return;
+    }
     // Leaving still stops the screen for 0.3 to 0.7 s; the log tells the steps.
     const Time pressed = getCPUTimeUsec();
     leaving = true;
@@ -2098,12 +2104,12 @@ void PlayerActivity::exitPlayer() {
             });
         });
     });
-    brls::Logger::info("player: leaving, the first step took {} ms", (getCPUTimeUsec() - pressed) / 1000);
+    brls::Logger::info("player: leaving ({}), the first step took {} ms", Application::getLastPress(), (getCPUTimeUsec() - pressed) / 1000);
 }
 
 void PlayerActivity::openChannelPage() {
     std::string login = request.login;
-    if (login.empty() || leaving) return;
+    if (login.empty() || leaving || !onTop()) return;
     leaving = true;
     Application::popActivity(TransitionAnimation::NONE, [login]() { nav::openChannel(login); });
 }

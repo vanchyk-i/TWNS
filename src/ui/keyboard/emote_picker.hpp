@@ -68,6 +68,7 @@ private:
     void pick(const Emote& emote);
     void followPress(brls::Time now);
     void touch(brls::TouchPhase phase, brls::Point point);
+    void dropTouch();  // it picks nothing
     void tap(brls::Point point);
     bool cellAt(brls::Point point, int& row, int& column);
     void move(int rows, int columns);

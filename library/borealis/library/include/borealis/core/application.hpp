@@ -463,6 +463,11 @@ class Application
     /// TWNS: the fingers now on the screen do nothing more until each is lifted. For a view
     /// that goes while it is held: otherwise the one behind it gets the rest of the touch.
     static void dropTouches();
+    /// TWNS: another screen lies over the one this view is on.
+    static bool isCovered(View* view);
+    /// TWNS: for the log, what was let go or pressed last: «finger 1 of 2» (fingers then on the
+    /// screen), «the pointer of 1», «button 11» (ControllerButton).
+    static const std::string& getLastPress() { return lastPress; }
 
     static void addToWatchedKeys(const BrlsKeyCombination key);
 
@@ -474,6 +479,7 @@ class Application
     inline static bool debuggingViewEnabled = false;
     inline static bool swapInputKeys        = false;
     inline static bool drawCoursor          = false;
+    inline static std::string lastPress; // TWNS: getLastPress()
 
     inline static Platform* platform = nullptr;
 
