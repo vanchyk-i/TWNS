@@ -1,5 +1,35 @@
 # TWNS тест: зміни · changes
 
+## 1.0.0.t4
+
+### Українська
+
+**Нове:**
+
+- Можна приховати категорію: утримуйте картку стріму й виберіть «Приховати категорію». Програма перепитає. Категорія зникне з «Огляду», а її стріми з усіх списків, пошуку й рекомендацій.
+- Великий банер на «Головній» тепер теж відкриває меню після утримання: теги й категорія.
+- В «Опціях» з'явився «Фільтр», у ньому фільтр за тегами і фільтр за категоріями. Щоб повернути категорію, утримуйте її 2 секунди.
+
+**Виправлення і зміни:**
+
+- Виправлено: стрім міг відкритися двічі, і нижній плеєр не закривався.
+- Мінімальна затримка: кожен ефір відкривається з нового шматка, як після кнопки оновлення. Відкриття довше на 0,3-2,5 с, зате затримка найменша одразу.
+- Коли відео сховане клавіатурою, програма його зовсім не малює, тому консоль працює менше. Звук і затримка ті самі, відео повертається одразу.
+
+### English
+
+**New:**
+
+- You can hide a category: hold a stream's card and choose Hide category. The app asks first. The category leaves Browse, and its streams leave every list, the search and the recommendations.
+- Holding the big banner on Home opens a menu too: tags and category.
+- Options have a new item, Filter, with a filter by tags and a filter by categories. To bring a category back, hold it for 2 seconds.
+
+**Fixes and changes:**
+
+- Fixed: a stream could open twice, and the player underneath could not be closed.
+- Lowest delay: every live stream opens at a new piece, as after the reload button. Opening takes 0.3-2.5 s longer, and the delay is the smallest one from the start.
+- While the keyboard hides the video, the app does not draw it at all, so the console works less. The sound and the delay stay the same, and the video comes back at once.
+
 ## 1.0.0.t3
 
 ### Українська
@@ -77,33 +107,3 @@
 - On the keyboard beside the chat, X opens the rewards, and the right stick moves the cursor and scrolls the chat.
 - Twitch's notices in the chat appear in the app's language.
 - The emote panel shows every 7TV set as soon as it loads, and emotes stay in place under your finger.
-
-## 1.0.0.t1
-
-### Українська
-
-**Нове:**
-
-- Вкладка «Вибране» серед емоутів клавіатури. Утримуйте емоут чи емодзі пів секунди: він отримає золоту рамку й з'явиться у «Вибраному». Повторне утримання прибирає його.
-- Утримання «Надіслати» або «+» надсилає повідомлення й закриває клавіатуру. Якщо в опціях вибрано ховати клавіатуру після надсилання, утримання залишає її відкритою.
-- 292 емодзі замість 50.
-
-**Виправлення і зміни:**
-
-- Записи, довші за 26 годин 30 хвилин, відкриваються й перемотуються до кінця.
-- Емоут, натиснутий кнопкою A, вставляється, коли ви її відпускаєте.
-- Вкладка 7TV оновлюється сама, коли список завантажився.
-
-### English
-
-**New:**
-
-- A Favorites tab among the emotes of the keyboard. Hold an emote or emoji for half a second: it gets a gold frame and appears in Favorites. Hold it again to remove it.
-- Holding Send or "+" sends the message and closes the keyboard. If the keyboard is set to hide after sending, holding keeps it open.
-- 292 emoji instead of 50.
-
-**Fixes and changes:**
-
-- Recordings longer than 26 hours 30 minutes open and seek to the end.
-- An emote pressed with A is typed when you release the button.
-- The 7TV tab refreshes when its list has loaded.

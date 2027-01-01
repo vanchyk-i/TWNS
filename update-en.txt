@@ -1,12 +1,9 @@
-1.0.0.t3
+1.0.0.t4
 New:
-A player button on the keyboard beside the chat hides the video: the sound plays on and the chat takes the full height. The minus button does the same. The app remembers your choice.
-Selecting text in the keyboard's field: tap twice for a word, three times for all the text. You can drag both ends of the selection.
-A Copy button above Paste while text is selected.
-Removed: the option for weaker vibration on the console. With both Joy-Con attached, vibration is always 1.5 times weaker.
-Removed: the ZL and ZR actions of the keyboard.
+You can hide a category: hold a stream's card and choose Hide category. The app asks first. The category leaves Browse, and its streams leave every list, the search and the recommendations.
+Holding the big banner on Home opens a menu too: tags and category.
+Options have a new item, Filter, with a filter by tags and a filter by categories. To bring a category back, hold it for 2 seconds.
 Fixes and changes:
-The bubble and the enlarged key disappear as soon as you lift your finger or release the button.
-The bubble above digits is as tall as the one above letters.
-Text in the field no longer runs under the Paste button.
-Only the arrows button moves the keyboard beside the chat to the other side, because the minus button now hides the video.
+Fixed: a stream could open twice, and the player underneath could not be closed.
+Lowest delay: every live stream opens at a new piece, as after the reload button. Opening takes 0.3-2.5 s longer, and the delay is the smallest one from the start.
+While the keyboard hides the video, the app does not draw it at all, so the console works less. The sound and the delay stay the same, and the video comes back at once.
