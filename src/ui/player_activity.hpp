@@ -63,6 +63,7 @@ private:
     void openLive(int index);
     int liveOpening = 0;  // number of the opening that waits for its piece
     bool openingOverPicture = false;  // while it waits, what played before plays on
+    bool openLiveOnPlay = false;      // it gave way to a pause: play opens the stream
     void playVariant(int index, bool keepPosition);
     /// Another quality of what plays now, from the same place.
     void switchVariant(int index);
