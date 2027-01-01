@@ -4,8 +4,25 @@
 #include "ui/keyboard/key_layout.hpp"
 
 #include <algorithm>
+#include <cctype>
 
 namespace twns {
+
+namespace {
+
+enum class Sort { Space, Word, Sign, Picture };
+
+Sort sortOf(const EditBuffer::Cell& cell) {
+    const std::string& t = cell.text;
+    if (cell.emote || !cell.picture.empty()) return Sort::Picture;
+    if (cell.space()) return Sort::Space;
+    if (t.size() == 1) return std::isalnum((unsigned char)t[0]) || t[0] == '_' || t[0] == '\'' ? Sort::Word : Sort::Sign;
+    // « » and their neighbours, then dashes, quotes, dots, but not the apostrophe ’.
+    const bool sign = t[0] == '\xC2' || (t[0] == '\xE2' && (t[1] == '\x80' || t[1] == '\x81') && t != "’");
+    return sign ? Sort::Sign : Sort::Word;
+}
+
+}  // namespace
 
 std::string EditBuffer::text() const {
     std::string out;
@@ -16,6 +33,7 @@ std::string EditBuffer::text() const {
 void EditBuffer::clear() {
     content.clear();
     at = used = 0;
+    selecting = false;
     changes++;
 }
 
@@ -33,6 +51,50 @@ void EditBuffer::remove(size_t from, size_t to) {
     if (at >= to) at -= to - from;
     else at = std::min(at, from);
     changes++;
+}
+
+std::string EditBuffer::selected() const {
+    std::string out;
+    for (size_t i = selectionFrom(); i < selectionTo(); i++) out += content[i].text;
+    return out;
+}
+
+void EditBuffer::select(size_t from, size_t to) {
+    mark = std::min(from, content.size());
+    at = std::min(to, content.size());
+    selecting = true;
+    changes++;
+}
+
+bool EditBuffer::selectWord(size_t cell) {
+    if (cell >= content.size()) return false;
+    if (content[cell].space()) {
+        if (cell > 0 && !content[cell - 1].space()) cell--;
+        else if (cell + 1 < content.size() && !content[cell + 1].space()) cell++;
+        else return false;
+    }
+    const Sort sort = sortOf(content[cell]);
+    size_t from = cell, to = cell + 1;
+    if (sort != Sort::Picture) {
+        while (from > 0 && sortOf(content[from - 1]) == sort) from--;
+        while (to < content.size() && sortOf(content[to]) == sort) to++;
+    }
+    select(from, to);
+    return true;
+}
+
+void EditBuffer::extendTo(size_t cell) {
+    cell = std::min(cell, content.size());
+    if (!selecting || cell == mark || cell == at) return;
+    at = cell;
+    changes++;
+}
+
+bool EditBuffer::removeSelection() {
+    const bool had = hasSelection();
+    if (had) remove(selectionFrom(), selectionTo());
+    selecting = false;
+    return had;
 }
 
 size_t EditBuffer::wordStart(size_t from) const {
@@ -60,6 +122,8 @@ void EditBuffer::recognize(size_t from, size_t to, const Lookup& lookup) {
 }
 
 void EditBuffer::insert(const std::string& text, const Lookup& lookup) {
+    if (text.empty()) return;
+    removeSelection();
     size_t pos = 0;
     while (pos < text.size()) {
         Cell cell;
@@ -79,8 +143,12 @@ void EditBuffer::insert(const std::string& text, const Lookup& lookup) {
 
 void EditBuffer::insertEmote(const Emote& emote) {
     Cell cell{emote.name, emote.picture, keys::letters(emote.name).size(), true};
-    bool before = at > 0 && !content[at - 1].space();
-    if (used + cell.length + before > maxLength) return;
+    size_t freed = 0;
+    for (size_t i = selectionFrom(); i < selectionTo(); i++) freed += content[i].length;
+    const size_t place = selectionFrom();
+    bool before = place > 0 && !content[place - 1].space();
+    if (used - freed + cell.length + before > maxLength) return;
+    removeSelection();
     if (before) put({" ", "", 1, false});
     put(std::move(cell));
     if (at < content.size() && content[at].space()) at++;
@@ -88,6 +156,7 @@ void EditBuffer::insertEmote(const Emote& emote) {
 }
 
 std::string EditBuffer::colonName() const {
+    if (hasSelection()) return "";
     size_t from = wordStart(at);
     if (from >= at || content[from].text != ":") return "";
     std::string name;
@@ -106,7 +175,7 @@ void EditBuffer::finish(const Lookup& lookup) {
 }
 
 void EditBuffer::erase() {
-    if (at == 0) return;
+    if (removeSelection() || at == 0) return;
     size_t from = at - 1, to = at;
     // The space that came with an emote goes with it.
     if (content[from].space() && from > 0 && content[from - 1].emote) from--;
@@ -115,10 +184,13 @@ void EditBuffer::erase() {
 
 void EditBuffer::moveTo(size_t cell) {
     at = std::min(cell, content.size());
+    selecting = false;
     changes++;
 }
 
+// From a selection the first step only goes to its edge on that side.
 void EditBuffer::step(int cells) {
+    if (hasSelection()) return moveTo(cells < 0 ? selectionFrom() : selectionTo());
     if (cells < 0) moveTo(at - std::min(at, (size_t)-cells));
     else moveTo(at + cells);
 }

@@ -95,12 +95,14 @@ private:
     bool stickSteps() const;  // now
     void changed();
     void space();
-    void updatePaste();
+    void updateClipboardButtons();
     void submit(bool held = false);
     void leave(bool byTouch);
     void goBack();
     bool uncovered();  // something lay over the keys and is closed now
     void paste();
+    void copy();
+    bool moveFromClipboard(brls::View* from, brls::ControllerButton button);
     EditBuffer::Lookup lookup() const;
     std::vector<hint_strip::Hint> buttonHints() const;
 
@@ -110,7 +112,7 @@ private:
     void stepByStick();
     int stickWay = 0;
     brls::Time stickNext = 0;  // the next step of a stick that is held; 0: not pushed
-    /// Up from the keys: the paste button or the cross, whichever is there.
+    /// Up from the keys: the paste button, the copy button or the cross, whichever is there.
     bool focusAbove(float x);
     bool focusCancel();
     void focusBelow(float x);
@@ -126,6 +128,7 @@ private:
     brls::Label* counter;
     TextField* field;
     brls::Box* pasteButton = nullptr;
+    brls::Box* copyButton = nullptr;  // over it, only while something is selected
     KeyGrid* keys;
     EmotePicker* picker = nullptr;
     bool mirrored = false;  // setMirrored()

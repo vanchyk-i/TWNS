@@ -1,5 +1,6 @@
 #pragma once
 
+#include <algorithm>
 #include <functional>
 #include <string>
 #include <vector>
@@ -33,7 +34,20 @@ public:
     /// For the text put in from now on.
     void setLimit(size_t length) { maxLength = length; }
     bool empty() const { return content.empty(); }
-    /// Grows with every change of the text or the cursor.
+    /// What is selected, as everywhere: typing, pasting and erasing take it away first,
+    /// moving the cursor only ends the selection.
+    bool hasSelection() const { return selecting && mark != at; }
+    size_t selectionFrom() const { return hasSelection() ? std::min(mark, at) : at; }
+    size_t selectionTo() const { return hasSelection() ? std::max(mark, at) : at; }
+    std::string selected() const;
+    /// From one cell's left edge to another's, in any order; the cursor is at the second.
+    void select(size_t from, size_t to);
+    void selectAll() { select(0, content.size()); }
+    /// The word with this cell, or beside it when that is a space; false if there is none.
+    bool selectWord(size_t cell);
+    /// Moves the selection's edge where the cursor is; at least one cell stays selected.
+    void extendTo(size_t cell);
+    /// Grows with every change of the text, the cursor or the selection.
     int version() const { return changes; }
 
     void clear();
@@ -46,7 +60,7 @@ public:
     void completeColon(const Emote& emote);
     /// Before sending: a name at the end counts as finished.
     void finish(const Lookup& lookup);
-    /// Erases the cell before the cursor (with an emote the space after it too).
+    /// Erases the selection, or the cell before the cursor (with an emote the space after it too).
     void erase();
     void moveTo(size_t cell);
     void step(int cells);
@@ -55,6 +69,7 @@ public:
     std::string colonName() const;
 
 private:
+    bool removeSelection();
     size_t wordStart(size_t from) const;
     bool put(Cell cell);
     void remove(size_t from, size_t to);
@@ -62,6 +77,8 @@ private:
 
     std::vector<Cell> content;
     size_t at = 0;
+    size_t mark = 0;  // the selection's other edge
+    bool selecting = false;
     size_t used = 0;
     size_t maxLength;
     int changes = 0;

@@ -44,7 +44,7 @@ Twitch client for Nintendo Switch homebrew: C++17, a borealis fork (`library/bor
 | Writing, replies, message menu, history in the player | `src/ui/player_chat.cpp` |
 | Chat panel / one message | `src/ui/chat_view.*` / `src/ui/chat_line.*` |
 | Emote pictures, 7TV, badges, GIFs | `src/ui/emotes.*`, `src/ui/emote_catalog.*`, `src/ui/seventv_cosmetics.*` |
-| On-screen keyboard | `src/ui/keyboard/` (`keyboard_pane` is the whole, `key_grid`, `key_layout`, `edit_buffer`, `text_field`, `emote_picker` its parts) |
+| On-screen keyboard | `src/ui/keyboard/` (`keyboard_pane` is the whole, `key_grid`, `key_layout`, `edit_buffer` (test: `tests/edit_buffer_test.cpp`), `text_field`, `emote_picker` its parts) |
 | Panel beside the keyboard | `src/ui/side_list.*`, `src/ui/search_panel.*`, `src/ui/tag_cloud.*` |
 | Tag filter | `src/core/tag_filter.*`, `src/ui/tag_cloud.*` |
 | Joy-Con cursor | `src/core/motion_pointer.*` (maths) and `src/core/wrist_lesson.*` («Навчити під руку»; test of both: `tests/motion_pointer_test.cpp`), the lesson's screen `src/ui/wrist_lesson_activity.*`, `src/core/even_motion.*` (drawing it at even times, test: `tests/even_motion_test.cpp`), `src/core/steady_press.*` (still around a press, test: `tests/steady_press_test.cpp`), `src/ui/motion_cursor.*` (sensors, drawing, buttons), `Application::pointAt/scrollAt` (borealis) |

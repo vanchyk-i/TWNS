@@ -15,6 +15,8 @@ void send(NVGcontext* vg, float cx, float cy, float r, NVGcolor color);
 void search(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor color);
 /// The Enter arrow: add.
 void enter(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor color);
+/// Two sheets, one over the other.
+void copy(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor color);
 /// Clipboard: paste.
 void paste(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor color);
 void cross(NVGcontext* vg, float cx, float cy, float r, float stroke, NVGcolor color);

@@ -104,6 +104,18 @@ void enter(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor co
     stroke(vg, width, color);
 }
 
+void copy(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor color) {
+    const float w = r * 1.2f, h = r * 1.45f, step = r * 0.5f, corner = r * 0.2f;
+    const float left = cx - (w + step) / 2, top = cy - (h + step) / 2;
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, left + step, top + step, w, h, corner);
+    // Of the sheet behind only what the front one leaves free.
+    nvgMoveTo(vg, left, top + h);
+    nvgArcTo(vg, left, top, left + w, top, corner);
+    nvgLineTo(vg, left + w, top);
+    stroke(vg, width, color);
+}
+
 void paste(NVGcontext* vg, float cx, float cy, float r, float width, NVGcolor color) {
     nvgBeginPath(vg);
     nvgRoundedRect(vg, cx - r * 0.75f, cy - r * 0.8f, r * 1.5f, r * 1.8f, r * 0.2f);
