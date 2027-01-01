@@ -18,9 +18,9 @@ include(${BOREALIS_LIBRARY}/cmake/toolchain.cmake)
 project(TWNS)
 set(VERSION_MAJOR "1")
 set(VERSION_MINOR "0")
-set(VERSION_ALTER "0")
-# A test build comes after a release: 1.0.0, then 1.0.0.t1, 1.0.0.t2.
-set(VERSION_TEST "4")
+set(VERSION_ALTER "1")
+# A test build comes after a release: 1.0.1, then 1.0.1.t1, 1.0.1.t2.
+set(VERSION_TEST "1")
 option(TWNS_TEST "Build «TWNS тест», the app for trying changes, instead of TWNS" OFF)
 set(APP_VERSION_STRING "${VERSION_MAJOR}.${VERSION_MINOR}.${VERSION_ALTER}")
 set(PROJECT_AUTHOR "vanchyk-i, Claude")

@@ -60,7 +60,7 @@ TWNS це неофіційний Twitch-клієнт для Nintendo Switch (hom
 - кнопка «Стежити» на сторінці каналу
 - пошук із підказками під час писання
 - сортування трансляцій, зокрема за вашими переглядами
-- фільтр трансляцій за тегами: утримуйте картку, щоб приховати її теги
+- фільтр трансляцій за тегами й категоріями: утримуйте картку, щоб приховати її теги або категорію
 
 **Клавіатура та інтерфейс**
 
@@ -175,7 +175,7 @@ TWNS was built for the touchscreen and a detached Joy-Con first (a pointer that 
 - a Follow button on channel pages
 - search suggestions as you type
 - stream sorting, including by what you watch
-- tag filter: hold a card to hide its tags
+- tag and category filter: hold a card to hide its tags or category
 
 **Keyboard and interface**
 
