@@ -47,7 +47,7 @@
         "left": "On the left Joy-Con, index finger: [ZL] and [L], thumb: [-], [up], [down], [left], [right] and [left stick], middle finger: [=SR].",
         "teach": "Teach",
         "skip": "Skip",
-        "teach_text": "The app can learn how your hand turns. Later: “Options” › “Joy-Con motion” › “Teach it my hand”."
+        "teach_text": "The app can learn how your hand turns. Later: Options › Joy-Con motion › Teach it my hand."
     },
     "lesson": {
         "title": "Teach it my hand",
@@ -101,7 +101,7 @@
         "sort": "Order of cards",
         "sort_text": "Press this button or [X] to choose the order: suggested by TWNS, by viewers and so on.",
         "tags": "Filter",
-        "tags_text": "Hold a card to open the channel or hide streams with its tags or category. Bring them back in Options, Filter.",
+        "tags_text": "Hold a card to open the channel or hide streams with its tags or category. Bring them back in Options › Filter.",
         "picture": "Player",
         "picture_text": "Tap the picture to show or hide the buttons. The round button in the middle pauses.",
         "buttons": "Player buttons",
@@ -125,7 +125,7 @@
         "speed": "Recording speed",
         "speed_text": "Press it to choose a speed from 0.25× to 4×.",
         "hints": "Button hints",
-        "hints_text": "The strip at the bottom shows what the buttons do on this screen. Turn it off in Options, Interface."
+        "hints_text": "The strip at the bottom shows what the buttons do on this screen. Turn it off in Options › Interface."
     },
     "common": {
         "app": "TWNS",
@@ -877,7 +877,7 @@
         "hide_category": "Hide category",
         "show_category": "Stop hiding category",
         "hide_question": "Hide the category “{}”?",
-        "hide_note": "Its streams go away when the page is refreshed. Bring the category back in Options, Filter.",
+        "hide_note": "Its streams go away after a refresh.\nBring it back in Options › Filter.",
         "hide": "Hide",
         "nothing_to_hide": "This stream has no tags and no category"
     },
