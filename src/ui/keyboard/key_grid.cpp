@@ -25,6 +25,9 @@ constexpr float SLACK = 6;           // a touch this far outside the keys still 
 constexpr Time FLASH = 160000;       // a typed key stays lit this long
 constexpr Time DOUBLE_PRESS = 600000;  // Shift twice: Caps Lock
 constexpr float ROW_PAD = 8;         // around the extra symbols
+constexpr float SIGN_SIZE = LETTER_SIZE * 1.6f;  // in the bubble over a key
+constexpr float BUBBLE_GAP = 4;      // from the bubble, as high as the key, to the key
+constexpr float GROWN = 1.2f;        // a key pressed with a button or the pointer
 
 // The last language is kept while the app runs; the interface's own first.
 Page lettersPage = Page::Ukrainian;
@@ -112,6 +115,7 @@ KeyGrid::KeyGrid(Actions actions, SubmitIcon icon, bool withEmotes)
         press.since = getCPUTimeUsec();
         press.done = true;
         press.capital = capitals();
+        press.typed = face(at(focus));
         presses[BUTTON_A_PRESS] = press;
         if (at(focus).kind == Kind::Erase) startErasing([this, place = focus]() { return buttonHeld(BUTTON_A) && isFocused() && focus == place; });
         else if (at(focus).kind == Kind::Submit) holdSubmit(BUTTON_A);
@@ -127,6 +131,7 @@ KeyGrid::KeyGrid(Actions actions, SubmitIcon icon, bool withEmotes)
 
 void KeyGrid::rebuild() {
     presses.clear();
+    flashedSign.clear();
     row.open = false;
     all = keys::rows(page, withEmotes);
     focus.row = std::min(focus.row, (int)all.size() - 1);
@@ -228,6 +233,7 @@ void KeyGrid::touch(int finger, TouchPhase phase, Point point) {
         const Kind kind = at(place).kind;
         const bool typesNow = finger == HAND_FINGER && kind != Kind::Erase && kind != Kind::Submit && kind != Kind::Emotes;
         press.done |= typesNow;
+        if (typesNow) press.typed = face(at(place));
         presses[finger] = press;
         if (typesNow) {
             haptics::pulse();
@@ -257,13 +263,13 @@ void KeyGrid::release(Press& press) {
     Place place = press.over;
     if (!place) return;
     haptics::pulse();
-    flash(place);
     if (at(place).kind == Kind::Erase) {
+        flash(place, true);
         if (actions.erase) actions.erase();
         return;
     }
     // Runs last: it may rebuild the keys and drop every press.
-    run(place, capitals());
+    run(place, capitals(), true);
 }
 
 void KeyGrid::frame(FrameContext* ctx) {
@@ -301,21 +307,23 @@ void KeyGrid::hold(Press& press) {
     press.done = true;
     haptics::pulse();
     flash(press.from);
-    if (symbols.size() == 1) typeSymbol(symbols[0], replaces);
+    if (symbols.size() == 1) typeSymbol(press.typed = symbols[0], replaces);
     else openRow(press, std::move(symbols), replaces);
 }
 
 // --- What keys do ---
 
-void KeyGrid::flash(Place place) {
+void KeyGrid::flash(Place place, bool touched) {
     flashed = place;
+    flashedSign = face(at(place));
+    flashedByTouch = touched;
     flashUntil = getCPUTimeUsec() + FLASH;
     Application::requestFrame();
 }
 
-void KeyGrid::run(Place place, bool capital) {
+void KeyGrid::run(Place place, bool capital, bool touched) {
     const Key& k = at(place);
-    flash(place);
+    flash(place, touched);
     auto show = [this](Page next) {
         page = next;
         rebuild();
@@ -360,6 +368,7 @@ void KeyGrid::typeSymbol(const std::string& symbol, bool replace) {
 void KeyGrid::openRow(Press& press, std::vector<std::string> symbols, bool replaces) {
     const Key& k = at(press.from);
     press.ownsRow = true;
+    row.key = press.from;
     row.open = true;
     row.replaces = replaces;
     float w = symbols.size() * keys::STEP - keys::GAP + ROW_PAD * 2, h = keys::KEY_HEIGHT + ROW_PAD * 2;
@@ -527,25 +536,83 @@ void KeyGrid::drawIcon(NVGcontext* vg, const Key& k, float cx, float cy, NVGcolo
 void KeyGrid::drawFace(NVGcontext* vg, float x, float y, const Key& k) {
     float cx = x + k.w / 2, cy = y + k.h / 2;
     if (k.kind != Kind::Text) return drawIcon(vg, k, cx, cy, a(k.kind == Kind::Submit ? theme::onAccent() : theme::text()));
-    text(vg, capitals() ? keys::upper(k.text) : k.text, cx, cy + 1, LETTER_SIZE, a(theme::text()), NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+    text(vg, face(k), cx, cy + 1, LETTER_SIZE, a(theme::text()), NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+}
+
+// One figure: the key, and `top` risen from it (as wide as the key or wider). At the key it has
+// the key's colour, which turns into the bubble's on the way up.
+void KeyGrid::drawRisen(NVGcontext* vg, float x, float y, const Rect& top, const Key& k) {
+    constexpr float TURN = 30, SHADOW = 12;
+    const float left = x + top.getMinX(), right = x + top.getMaxX(), up = y + top.getMinY(), shoulder = y + top.getMaxY();
+    const float keyLeft = x + k.x, keyRight = keyLeft + k.w, keyTop = y + k.y, bottom = keyTop + k.h;
+    const float leftArm = std::min((keyLeft - left) / 2, CORNER), rightArm = std::min((right - keyRight) / 2, CORNER);
+
+    for (auto& box : {Rect(left, up, right - left, shoulder - up), Rect(keyLeft, up, k.w, bottom - up)}) {
+        nvgBeginPath(vg);
+        nvgRect(vg, box.getMinX() - SHADOW, box.getMinY() - SHADOW, box.getWidth() + 2 * SHADOW, box.getHeight() + 2 * SHADOW);
+        nvgFillPaint(vg, nvgBoxGradient(vg, box.getMinX(), box.getMinY() + 3, box.getWidth(), box.getHeight(), CORNER, SHADOW,
+                                        a(theme::overlay(0.35f)), a(theme::overlay(0))));
+        nvgFill(vg);
+    }
+
+    auto corner = [vg](float cx, float cy, float ex, float ey, float r) {
+        if (r > 0.5f) nvgArcTo(vg, cx, cy, ex, ey, r);
+        else nvgLineTo(vg, cx, cy);
+    };
+    nvgBeginPath(vg);
+    nvgMoveTo(vg, left + CORNER, up);
+    corner(right, up, right, shoulder, CORNER);
+    corner(right, shoulder, keyRight, shoulder, rightArm);
+    corner(keyRight, shoulder, keyRight, bottom, rightArm);
+    corner(keyRight, bottom, keyLeft, bottom, CORNER);
+    corner(keyLeft, bottom, keyLeft, shoulder, CORNER);
+    corner(keyLeft, shoulder, left, shoulder, leftArm);
+    corner(left, shoulder, left, up, leftArm);
+    corner(left, up, left + CORNER, up, CORNER);
+    nvgClosePath(vg);
+    nvgFillPaint(vg, nvgLinearGradient(vg, 0, shoulder - TURN, 0, keyTop + TURN / 2, a(theme::bubble()), a(theme::pill())));
+    nvgFill(vg);
+    nvgStrokeColor(vg, a(theme::bubbleEdge()));
+    nvgStrokeWidth(vg, 1);
+    nvgStroke(vg);
+    drawFace(vg, keyLeft, keyTop, k);
+}
+
+// A finger hides the key it is on: what it types stands above.
+void KeyGrid::drawBubble(NVGcontext* vg, float x, float y, const Key& k, const std::string& sign) {
+    const Rect top(k.x, k.y - BUBBLE_GAP - k.h, k.w, k.h);
+    drawRisen(vg, x, y, top, k);
+    text(vg, sign, x + top.getMidX(), y + top.getMidY() + 1, SIGN_SIZE, a(theme::text()), NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+}
+
+// Nothing hides a key pressed with a button or the pointer: it only grows for that moment.
+void KeyGrid::drawGrown(NVGcontext* vg, float x, float y, const Key& k, const std::string& sign) {
+    const float w = k.w * GROWN, h = k.h * GROWN, cx = x + k.x + k.w / 2, cy = y + k.y + k.h / 2;
+    nvgBeginPath(vg);
+    nvgRoundedRect(vg, cx - w / 2, cy - h / 2, w, h, CORNER * GROWN);
+    nvgFillColor(vg, a(lighter(theme::pill())));
+    nvgFill(vg);
+    nvgStrokeColor(vg, a(theme::bubbleEdge()));
+    nvgStrokeWidth(vg, 1);
+    nvgStroke(vg);
+    text(vg, sign, cx, cy + 1, LETTER_SIZE * GROWN, a(theme::text()), NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
 }
 
 void KeyGrid::drawRow(NVGcontext* vg, float x, float y) {
+    drawRisen(vg, x, y, row.frame, at(row.key));
     float rx = x + row.frame.getMinX(), ry = y + row.frame.getMinY();
-    nvgBeginPath(vg);
-    nvgRoundedRect(vg, rx, ry, row.frame.getWidth(), row.frame.getHeight(), 12);
-    nvgFillColor(vg, a(theme::raised()));
-    nvgFill(vg);
-    nvgStrokeColor(vg, a(theme::line(nvgRGB(74, 74, 85))));
-    nvgStrokeWidth(vg, 1);
-    nvgStroke(vg);
     for (size_t i = 0; i < row.symbols.size(); i++) {
         float kx = rx + ROW_PAD + i * keys::STEP, ky = ry + ROW_PAD;
-        nvgBeginPath(vg);
-        nvgRoundedRect(vg, kx, ky, keys::KEY_HEIGHT, keys::KEY_HEIGHT, CORNER);
-        nvgFillColor(vg, a((int)i == row.selected ? theme::accent() : theme::pill()));
-        nvgFill(vg);
-        text(vg, row.symbols[i], kx + keys::KEY_HEIGHT / 2, ky + keys::KEY_HEIGHT / 2 + 1, LETTER_SIZE, a((int)i == row.selected ? theme::onAccent() : theme::text()), NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+        if ((int)i == row.selected) {
+            nvgBeginPath(vg);
+            nvgRoundedRect(vg, kx, ky, keys::KEY_HEIGHT, keys::KEY_HEIGHT, CORNER);
+            nvgFillColor(vg, a(lighter(theme::bubble())));
+            nvgFill(vg);
+            nvgStrokeColor(vg, a(theme::focus()));
+            nvgStrokeWidth(vg, 2);
+            nvgStroke(vg);
+        }
+        text(vg, row.symbols[i], kx + keys::KEY_HEIGHT / 2, ky + keys::KEY_HEIGHT / 2 + 1, SIGN_SIZE, a(theme::text()), NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
     }
 }
 
@@ -586,8 +653,28 @@ void KeyGrid::draw(NVGcontext* vg, float x, float y, float, float, Style, FrameC
             const std::string& first = k.variants.front();
             text(vg, capitals() ? keys::upper(first) : first, x + k.x + k.w - 7, y + k.y + 4, CORNER_SIZE, a(theme::muted()), NVG_ALIGN_RIGHT | NVG_ALIGN_TOP);
         }
-    if (isFocused() && Application::getInputType() == InputType::GAMEPAD) {
-        const Key& k = at(focus);
+    // The keys with signs that are pressed or have just typed, over their neighbours.
+    Place grown;
+    auto show = [&](Place place, const std::string& sign, bool touched) {
+        const Key& k = at(place);
+        if (k.kind != Kind::Text || row.open) return;
+        if (touched) return drawBubble(vg, x, y, k, sign);
+        drawGrown(vg, x, y, k, sign);
+        grown = place;
+    };
+    bool pressedNow = false;
+    for (auto& [id, press] : presses) pressedNow |= press.over == flashed;
+    if (showFlash && !pressedNow && !flashedSign.empty()) show(flashed, flashedSign, flashedByTouch);
+    for (auto& [id, press] : presses)
+        if (press.over) show(press.over, press.typed.empty() ? face(at(press.over)) : press.typed, id != BUTTON_A_PRESS && id != HAND_FINGER);
+    if (isFocused() && Application::getInputType() == InputType::GAMEPAD && !(row.open && row.key == focus)) {
+        Key k = at(focus);
+        if (grown == focus) {
+            k.x -= k.w * (GROWN - 1) / 2;
+            k.y -= k.h * (GROWN - 1) / 2;
+            k.w *= GROWN;
+            k.h *= GROWN;
+        }
         nvgBeginPath(vg);
         nvgRoundedRect(vg, x + k.x - 1, y + k.y - 1, k.w + 2, k.h + 2, CORNER + 1);
         nvgStrokeColor(vg, a(theme::focus()));

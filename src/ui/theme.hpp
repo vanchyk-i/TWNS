@@ -17,6 +17,9 @@ inline NVGcolor raised() { return nvgRGB(38, 38, 44); }
 inline NVGcolor sheet() { return nvgRGB(38, 38, 44); }
 /// Controls: buttons, fields, letter keys.
 inline NVGcolor pill() { return nvgRGB(47, 47, 53); }
+/// What rises from a key under a finger, and its edge.
+inline NVGcolor bubble() { return nvgRGB(63, 62, 71); }
+inline NVGcolor bubbleEdge() { return nvgRGB(90, 90, 102); }
 /// Round touch buttons of the main screen.
 inline NVGcolor disc() { return nvgRGBA(0, 0, 0, 140); }
 /// Tags: not pressable, so quieter than buttons.
