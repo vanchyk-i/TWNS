@@ -2866,6 +2866,14 @@ void nvgTextBoxWithCursor(NVGcontext* ctx, float x, float y, float breakRowWidth
 			// counts that space).
 			if (cursorPosition < 0 && row->start < row->end && *row->start == ' ' && row->start != textBegin)
 				row->start++;
+			// TWNS: the width given by the break code also counts the space at the break
+			// and the first letter after it. Centred or right-aligned rows use the width
+			// of what is drawn. The row with the edit cursor keeps its spaces.
+			if (!(haling & NVG_ALIGN_LEFT) && cursorPosition < 0) {
+				while (row->end > row->start && row->end[-1] == ' ')
+					row->end--;
+				row->width = nvgTextBounds(ctx, 0, 0, row->start, row->end, NULL);
+			}
 			if (haling & NVG_ALIGN_LEFT)
 				nvgTextWithCursor(ctx, x, y, row->start, row->end, cursorPosition);
 			else if (haling & NVG_ALIGN_CENTER)
