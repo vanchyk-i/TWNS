@@ -56,7 +56,9 @@ public:
 
     /// Another purpose for the open keyboard (e.g. a reply); the text stays. `onCancel`:
     /// a cross after the title gives that purpose up (never called inside its own tap).
-    void setTitle(const std::string& title, const std::string& hint = "", std::function<void()> onCancel = nullptr);
+    void setTitle(const std::string& title, std::function<void()> onCancel = nullptr);
+    /// Grey, while the field is empty; may have several lines.
+    void setHint(const std::string& hint);
     /// The pane is on the left of the screen: the header is mirrored, the title stays
     /// next to what lies beside the keyboard.
     void setMirrored(bool on);

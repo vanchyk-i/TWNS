@@ -16,7 +16,7 @@ using namespace brls;
 namespace {
 
 constexpr long REMEMBERED = 7 * 24 * 3600;  // seconds
-constexpr float WIDTH = 640, HEIGHT = 560, PAD = 32;
+constexpr float WIDTH = 640, HEIGHT = 560, BARRIER_HEIGHT = 430, PAD = 32;
 
 using Accepted = std::map<std::string, long>;  // channel login -> Unix time
 
@@ -40,12 +40,19 @@ std::string plain(std::string line) {
     return line;
 }
 
-}  // namespace
+/// The window over the player: the channel, what it is about, the lines, one button.
+struct Window {
+    float height;
+    std::string name, avatarUrl, title;
+    std::vector<std::string> lines;
+    bool bullets;
+    std::string button;
+    std::function<void()> onButton;  // before it closes
+    std::function<void()> after;
+};
 
-bool seen(const std::string& channelLogin) { return accepted().count(channelLogin) > 0; }
-
-void show(const std::string& channelLogin, const twitch::social::Rules& rules, std::function<void()> onAccept) {
-    auto* sheet = new Sheet(WIDTH, HEIGHT);
+void open(const Window& w) {
+    auto* sheet = new Sheet(WIDTH, w.height);
     Box* card = sheet->card();
     card->setPadding(PAD, PAD, PAD, PAD);
 
@@ -53,14 +60,14 @@ void show(const std::string& channelLogin, const twitch::social::Rules& rules, s
     head->setAlignItems(AlignItems::CENTER);
     head->setMarginRight(40);  // the cross
     auto* avatar = new RemoteImage(64, 64, 32);
-    avatar->setPlaceholder(rules.name);
-    avatar->load(rules.avatarUrl);
+    avatar->setPlaceholder(w.name);
+    avatar->load(w.avatarUrl);
     avatar->setMarginRight(16);
     head->addView(avatar);
     auto* names = vbox();
     names->setGrow(1);
-    names->addView(makeLabel(rules.name, 24, theme::text()));
-    names->addView(makeLabel(tr("rules/title"), 18, theme::muted()));
+    names->addView(makeLabel(w.name, 24, theme::text()));
+    names->addView(makeLabel(w.title, 18, theme::muted()));
     head->addView(names);
     card->addView(head);
 
@@ -68,14 +75,14 @@ void show(const std::string& channelLogin, const twitch::social::Rules& rules, s
     scroller->setGrow(1);
     scroller->setMargins(20, 0, 20, 0);
     auto* list = vbox();
-    for (auto& rule : rules.lines) {
-        std::string text = plain(rule);
-        if (text.empty()) continue;
+    for (auto& text : w.lines) {
         auto* row = hbox();
         row->setMarginBottom(12);
-        auto* bullet = makeLabel("•", 19, theme::accentLight());
-        bullet->setMarginRight(12);
-        row->addView(bullet);
+        if (w.bullets) {
+            auto* bullet = makeLabel("•", 19, theme::accentLight());
+            bullet->setMarginRight(12);
+            row->addView(bullet);
+        }
         auto* label = makeLabel(text, 19, theme::text(), false);
         label->setGrow(1);
         label->setShrink(1);
@@ -85,20 +92,18 @@ void show(const std::string& channelLogin, const twitch::social::Rules& rules, s
     scroller->setContentView(list);
     card->addView(scroller);
 
-    auto* ok = new PillButton(plusLabel(tr("rules/accept")), true);
+    auto* ok = new PillButton(plusLabel(w.button), true);
     ok->setJustifyContent(JustifyContent::CENTER);
-    auto accept = [sheet, channelLogin, onAccept]() {
-        auto all = accepted();
-        all[channelLogin] = (long)std::time(nullptr);
-        Settings::instance().set(key::CHAT_RULES_SEEN, all);
-        sheet->close(onAccept);
+    auto press = [sheet, onButton = w.onButton, after = w.after]() {
+        if (onButton) onButton();
+        sheet->close(after);
     };
-    ok->onClick(accept);
-    ok->registerAction(tr("rules/accept"), BUTTON_START, [accept](View*) {
-        accept();
+    ok->onClick(press);
+    ok->registerAction(w.button, BUTTON_START, [press](View*) {
+        press();
         return true;
     });
-    // The only thing to focus: up and down scroll the rules.
+    // The only thing to focus: up and down scroll the lines.
     for (auto [button, dy] : {std::pair(BUTTON_NAV_UP, -80.f), {BUTTON_NAV_DOWN, 80.f}})
         ok->registerAction("", button, [scroller, list, dy = dy](View*) {
             float most = std::max(0.0f, list->getHeight() - scroller->getHeight());
@@ -107,6 +112,29 @@ void show(const std::string& channelLogin, const twitch::social::Rules& rules, s
         }, true, true);
     card->addView(ok);
     sheet->open(ok);
+}
+
+}  // namespace
+
+bool seen(const std::string& channelLogin) { return accepted().count(channelLogin) > 0; }
+
+void show(const std::string& channelLogin, const twitch::social::Rules& rules, std::function<void()> onAccept) {
+    std::vector<std::string> lines;
+    for (auto& rule : rules.lines)
+        if (std::string text = plain(rule); !text.empty()) lines.push_back(text);
+    open({HEIGHT, rules.name, rules.avatarUrl, tr("rules/title"), lines, true, tr("rules/accept"),
+          [channelLogin]() {
+              auto all = accepted();
+              all[channelLogin] = (long)std::time(nullptr);
+              Settings::instance().set(key::CHAT_RULES_SEEN, all);
+          },
+          std::move(onAccept)});
+}
+
+void showBarrier(const std::string& channelLogin, const twitch::social::Rules& rules, twitch::Barrier barrier) {
+    const std::string why = barrier == twitch::Barrier::Banned ? "barrier/banned" : barrier == twitch::Barrier::Phone ? "barrier/phone" : "barrier/email";
+    open({BARRIER_HEIGHT, rules.name.empty() ? channelLogin : rules.name, rules.avatarUrl, tr("barrier/title"), {tr(why), tr(why + "_how")}, false,
+          tr("barrier/close"), nullptr, nullptr});
 }
 
 }  // namespace twns::chat_rules

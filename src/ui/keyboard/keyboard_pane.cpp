@@ -459,11 +459,15 @@ void KeyboardPane::setMirrored(bool on) {
     titleRow->setJustifyContent(on ? JustifyContent::FLEX_END : JustifyContent::FLEX_START);
 }
 
-void KeyboardPane::setTitle(const std::string& text, const std::string& hint, std::function<void()> giveUp) {
+void KeyboardPane::setTitle(const std::string& text, std::function<void()> giveUp) {
     title->setText(text);
     onCancel = std::move(giveUp);
     if (!onCancel && Application::getCurrentFocus() == cancel) focusKeys();
     cancel->setVisibility(onCancel ? Visibility::VISIBLE : Visibility::GONE);
+    Application::requestFrame();
+}
+
+void KeyboardPane::setHint(const std::string& hint) {
     field->setHint(hint);
     Application::requestFrame();
 }

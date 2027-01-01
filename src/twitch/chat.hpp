@@ -1,5 +1,6 @@
 #pragma once
 
+#include "twitch/chat_access.hpp"
 #include "twitch/raid.hpp"
 
 #include <atomic>
@@ -29,7 +30,7 @@ struct ChatGif {
 struct ChatMessage {
     // Room: id = channel's Twitch user id. Event: Twitch's own line about a sub, gift,
     // raid, watch streak… (USERNOTICE): `event` says what happened, `text`
-    // is the viewer's own words with it (may be empty). Modes: subscribersOnly() changed.
+    // is the viewer's own words with it (may be empty). Modes: modes() changed.
     // Removed: a moderator deleted the message `id`, or banned or muted `userId`
     // (`login`) for `muteSeconds`; with neither, the whole chat was cleared.
     enum class Kind { Message, Notice, System, Room, Modes, Event, Removed };
@@ -56,7 +57,20 @@ struct ChatMessage {
     std::string threadId;  // a reply: the id of the message its thread began with
     bool removed = false;  // a moderator deleted it
     long long muteSeconds = 0;  // how long the person is muted, or BANNED; also of a removed message, 0: only deleted
+    std::string notice;    // Kind::System: Twitch's name of a refusal or a change (msg-id)
     std::string event;     // Kind::Event: what happened, in Ukrainian, starting with an emoji
+};
+
+/// How a streamer limits the chat.
+struct ChatModes {
+    bool subscribers = false, emotes = false, unique = false;
+    int followers = -1;  // minutes one has to have followed the channel; -1: anybody writes
+    int slow = 0;        // seconds between two messages of one viewer
+    bool operator==(const ChatModes& o) const {
+        return subscribers == o.subscribers && emotes == o.emotes && unique == o.unique && followers == o.followers && slow == o.slow;
+    }
+    /// The modes in words, a line for each.
+    std::string caption() const;
 };
 
 /// Twitch chat over IRC (TLS). Callbacks run on the chat thread.
@@ -78,14 +92,15 @@ public:
     /// where Twitch emotes are in the text, for my own line in the chat.
     bool send(const std::string& text, const ChatMessage* answers = nullptr, std::vector<ChatEmote> emotes = {});
     bool canSend() const { return authenticated; }
-    /// The chat takes messages of subscribers only, and this viewer is not one (nor a
-    /// moderator, VIP or the streamer).
-    bool subscribersOnly() const { return subsOnly && !member; }
+    /// The modes that hold for this viewer: none for a moderator, VIP or the streamer, fewer
+    /// for a subscriber.
+    ChatModes modes() const;
+    Standing standing() const;
 
 private:
     void run();
     void handleLine(const std::string& line);
-    void setModes(bool onlySubscribers, bool isMember);
+    void setModes(const ChatModes& all, const Standing& mine);
     // Twitch's own event socket (Hermes) for rewards taken without a message,
     // which never come through the chat, and for raids. Polled in the chat thread.
     void* hermes = nullptr;  // CURL*
@@ -109,8 +124,9 @@ private:
     bool isFinished();
     std::atomic<bool> running{false};
     std::atomic<bool> authenticated{false};
-    std::atomic<bool> subsOnly{false}, member{false};
-    std::mutex outMutex;  // the outbox and own badges and colour
+    mutable std::mutex outMutex;  // the outbox, own badges and colour, the two below
+    ChatModes roomModes;
+    Standing me;
     std::deque<std::string> outbox;
     // Twitch does not send my own messages back; it tells my badges and name
     // colour on its own (USERSTATE on joining and after each message).

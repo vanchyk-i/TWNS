@@ -421,6 +421,7 @@ void PlayerActivity::startChat() {
         fetch<twitch::social::Rules>(
             alive, [login = request.login]() { return twitch::social::rules(login); },
             [this](const twitch::social::Rules& r, const std::string&) { rules = r; });
+    askAccess();
     std::weak_ptr<bool> weak = alive;
     chat->start(request.login, [this, weak](const twitch::ChatMessage& m) {
         brls::sync([this, weak, m]() {
@@ -464,11 +465,11 @@ void PlayerActivity::receive(const twitch::ChatMessage& m) {
         return;
     }
     if (m.kind == Kind::Modes) {
-        chatPanel->setSubscribersOnly(chat->subscribersOnly());
-        if (keyboard) showWriting();
-        return;
+        chatPanel->setSubscribersOnly(chat->modes().subscribers);
+        return showModes();
     }
     if (m.kind == Kind::Removed) return showRemoved(m);
+    if (m.kind == Kind::System && refused(m.notice)) return;
     chatPanel->setCanSend(chat->canSend() && replayVideo.empty());
     if (m.highlighted && !highlightPriceAsked) {  // only a chat that has such messages asks
         highlightPriceAsked = true;
@@ -517,7 +518,8 @@ void PlayerActivity::write(Writing what, bool withEmotes, const std::string& men
     if (!replayVideo.empty()) return;  // a recording's chat has no input
     bool demo = twitch::demo::mockBackground();
     if (!chat->canSend() && !demo) return toast(tr("player/chat_readonly"));
-    if (chat->subscribersOnly() && !what.reward) return toast(tr("player/chat_subs_only_toast"));
+    if (stoppedByBarrier()) return;
+    if (chat->modes().subscribers && !what.reward) return toast(tr("player/chat_subs_only_toast"));
     if (!chat_rules::seen(request.login) && !rules.lines.empty()) {
         std::weak_ptr<bool> weak = alive;
         chat_rules::show(request.login, rules, [this, weak, what, withEmotes, mention]() {
@@ -538,6 +540,39 @@ void PlayerActivity::write(Writing what, bool withEmotes, const std::string& men
     if (!mention.empty()) keyboard->setText(mention + keyboard->text());
     if (withEmotes) keyboard->showEmotes(true);
     showWriting();
+}
+
+// Whether this viewer may write here at all. What Twitch does not tell beforehand (no login for
+// points, or only some viewers are stopped) it tells by refusing a message.
+void PlayerActivity::askAccess() {
+    if (twitch::demo::enabled()) return;
+    fetch<twitch::ChatAccess>(
+        alive, [login = request.login]() { return twitch::social::chatAccess(login); },
+        [this](const twitch::ChatAccess& answer, const std::string&) {
+            if (answer.known) access.update(answer);
+        });
+}
+
+// The window says why, at every try, and Twitch is asked again: the next try may pass.
+bool PlayerActivity::stoppedByBarrier() {
+    const auto barrier = access.barrier(chat->standing());
+    if (barrier == twitch::Barrier::None) return false;
+    chat_rules::showBarrier(request.login, rules, barrier);
+    askAccess();
+    return true;
+}
+
+// A notice that this viewer cannot write here; true when a window has told it. Twitch also
+// says it on joining, when nobody has tried to write yet.
+bool PlayerActivity::refused(const std::string& notice) {
+    constexpr Time ANSWER = 10000000;
+    if (notice == "msg_banned") access.refusedBanned = true;
+    else if (notice == "msg_requires_verified_phone_number") access.refusedPhone = true;
+    else if (notice == "msg_verified_email") access.refusedEmail = true;
+    else return false;
+    if (!sentAt || getCPUTimeUsec() - sentAt > ANSWER) return false;
+    sentAt = 0;
+    return Application::getActivitiesStack().back() == this && stoppedByBarrier();
 }
 
 std::string PlayerActivity::writingTitle() const {
@@ -671,18 +706,23 @@ void PlayerActivity::layoutKeyboard() {
 void PlayerActivity::showWriting() {
     if (!keyboard) return;
     keyboard->focusKeys();
-    bool closed = !writing.reward && chat->subscribersOnly();
     std::function<void()> giveUp;
     if (writing.answers || writing.reward)
         giveUp = [this]() {
             writing = {};
             showWriting();
         };
-    keyboard->setTitle(writingTitle(), closed ? tr("player/chat_subs_only") : "", giveUp);
+    keyboard->setTitle(writingTitle(), giveUp);
+    showModes();
     keyboard->setMaxLength(writingMax());
     showThread();
     showSideNote();
     applyLayout();
+}
+
+// How the chat is limited, in the empty field. A reward's text goes past the modes.
+void PlayerActivity::showModes() {
+    if (keyboard) keyboard->setHint(writing.reward ? "" : chat->modes().caption());
 }
 
 // A reply: everything said around the message, if there is anything, in place of the chat.
@@ -766,11 +806,13 @@ void PlayerActivity::submitText(const std::string& typed, bool held) {
     std::string text = typed;
     while (!text.empty() && text.back() == ' ') text.pop_back();
     if (text.empty()) return;
+    if (stoppedByBarrier()) return;
     if (writing.reward) return takeReward(text, held);
-    if (chat->subscribersOnly()) return toast(tr("player/chat_subs_only_toast"));
+    if (chat->modes().subscribers) return toast(tr("player/chat_subs_only_toast"));
     const twitch::ChatMessage* answers = writing.answers ? &*writing.answers : nullptr;
     if (!chat->send(text, answers, emoteCatalog ? emoteCatalog->places(text) : std::vector<twitch::ChatEmote>{}))
         return toast(tr("player/chat_readonly"));
+    sentAt = getCPUTimeUsec();
     written(held);
 }
 

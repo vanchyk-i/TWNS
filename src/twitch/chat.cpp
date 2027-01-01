@@ -3,6 +3,7 @@
 #include "core/http.hpp"
 #include "core/i18n.hpp"
 #include "twitch/auth.hpp"
+#include "twitch/chat_notice.hpp"
 #include "twitch/demo.hpp"
 #include "twitch/send_all.hpp"
 
@@ -10,10 +11,12 @@
 #include <curl/curl.h>
 #include <strings.h>
 
+#include <algorithm>
 #include <cctype>
 #include <chrono>
 #include <ctime>
 #include <functional>
+#include <sstream>
 #include <vector>
 
 namespace twns::twitch {
@@ -275,6 +278,11 @@ void ChatClient::run() {
         hello.kind = ChatMessage::Kind::System;
         hello.text = "connected";
         if (callback) callback(hello);
+        // TWNS_DEMO_IRC: lines as Twitch sends them (modes, notices), one under the other.
+        if (const char* raw = std::getenv("TWNS_DEMO_IRC")) {
+            std::stringstream given(raw);
+            for (std::string line; std::getline(given, line);) handleLine(line);
+        }
         for (int i = 0; running; i++) {
             ChatMessage m;
             m.user = users[i % 5];
@@ -417,12 +425,44 @@ void ChatClient::run() {
     }
 }
 
-void ChatClient::setModes(bool onlySubscribers, bool isMember) {
-    bool before = subscribersOnly();
-    subsOnly = onlySubscribers;
-    member = isMember;
-    if (subscribersOnly() == before) return;
-    brls::Logger::info("chat: subscribers only: {}", before ? "no longer closed to me" : "closed to me");
+std::string ChatModes::caption() const {
+    std::string out;
+    auto line = [&out](const std::string& text) { out += (out.empty() ? "" : "\n") + text; };
+    if (subscribers) line(tr("player/chat_subs_only"));
+    if (emotes) line(tr("player/chat_emotes_only"));
+    if (followers >= 0) line(followers ? tr("player/chat_followers_for", lengthText(followers * 60LL)) : tr("player/chat_followers_only"));
+    if (unique) line(tr("player/chat_unique"));
+    if (slow > 0) line(tr("player/chat_slow", lengthText(slow)));
+    return out;
+}
+
+Standing ChatClient::standing() const {
+    std::lock_guard<std::mutex> lock(outMutex);
+    return me;
+}
+
+ChatModes ChatClient::modes() const {
+    std::lock_guard<std::mutex> lock(outMutex);
+    if (me.free()) return {};
+    ChatModes mine = roomModes;
+    if (me.subscriber) {
+        mine.subscribers = false;
+        mine.followers = -1;
+    }
+    return mine;
+}
+
+void ChatClient::setModes(const ChatModes& all, const Standing& mine) {
+    const ChatModes before = modes();
+    {
+        std::lock_guard<std::mutex> lock(outMutex);
+        roomModes = all;
+        me = mine;
+    }
+    const ChatModes now = modes();
+    if (now == before) return;
+    brls::Logger::info("chat: modes for me: subscribers {}, emotes {}, unique {}, followers {} min, slow {} s", now.subscribers, now.emotes, now.unique,
+                       now.followers, now.slow);
     ChatMessage m;
     m.kind = ChatMessage::Kind::Modes;
     if (callback) callback(m);
@@ -485,20 +525,39 @@ void ChatClient::handleLine(const std::string& raw) {
             if (callback) callback(m);
         }
         // Sent whole on joining, then only what changed.
-        if (std::string only = tag("subs-only"); !only.empty()) setModes(only == "1", member);
+        ChatModes all;
+        Standing mine;
+        {
+            std::lock_guard<std::mutex> lock(outMutex);
+            all = roomModes;
+            mine = me;
+        }
+        if (std::string v = tag("subs-only"); !v.empty()) all.subscribers = v == "1";
+        if (std::string v = tag("emote-only"); !v.empty()) all.emotes = v == "1";
+        if (std::string v = tag("r9k"); !v.empty()) all.unique = v == "1";
+        if (std::string v = tag("followers-only"); !v.empty()) all.followers = std::atoi(v.c_str());
+        if (std::string v = tag("slow"); !v.empty()) all.slow = std::atoi(v.c_str());
+        setModes(all, mine);
     } else if (command == "USERSTATE" || command == "GLOBALUSERSTATE") {
         // GLOBALUSERSTATE (on login) has only the badges worn everywhere.
         auto badges = readBadges(tag("badges"));
-        // May write in a chat for subscribers.
-        bool mine = tag("mod") == "1" || tag("subscriber") == "1" || !tag("user-type").empty();
-        for (auto& b : badges)
-            for (const char* set : {"subscriber/", "founder/", "moderator/", "lead_moderator/", "vip/", "broadcaster/", "staff/"}) mine |= b.rfind(set, 0) == 0;
+        auto worn = [&badges](std::initializer_list<const char*> sets) {
+            return std::any_of(badges.begin(), badges.end(), [&](const std::string& b) {
+                return std::any_of(sets.begin(), sets.end(), [&](const char* set) { return b.rfind(set, 0) == 0; });
+            });
+        };
+        Standing mine;
+        mine.subscriber = tag("subscriber") == "1" || worn({"subscriber/", "founder/"});
+        mine.vip = tag("vip") == "1" || worn({"vip/"});
+        mine.moderator = tag("mod") == "1" || !tag("user-type").empty() || worn({"moderator/", "lead_moderator/", "broadcaster/", "staff/"});
+        ChatModes all;
         {
             std::lock_guard<std::mutex> lock(outMutex);
             ownBadges = badges;
             ownColor = tag("color");
+            all = roomModes;
         }
-        if (command == "USERSTATE") setModes(subsOnly, mine);
+        if (command == "USERSTATE") setModes(all, mine);
     } else if (command == "RECONNECT") {
         reconnectRequested = true;
     } else if (command == "PRIVMSG" || command == "USERNOTICE") {
@@ -562,8 +621,10 @@ void ChatClient::handleLine(const std::string& raw) {
     } else if (command == "NOTICE") {
         ChatMessage m;
         m.kind = ChatMessage::Kind::System;
-        m.text = trailing;
-        brls::Logger::warning("chat notice: {}", trailing);
+        m.notice = tag("msg-id");
+        const Notice known = readNotice(m.notice, trailing);
+        m.text = known.key.empty() ? trailing : known.seconds ? tr(known.key, lengthText(known.seconds)) : tr(known.key);
+        brls::Logger::warning("chat notice: {} ({})", trailing, m.notice);
         if (callback) callback(m);
     }
 }
