@@ -127,6 +127,10 @@ private:
     brls::Time pressedAt = 0;  // A went down
 };
 
+/// What a held stream offers: its channel (not where a button for it stands beside), its tags and
+/// its category to hide.
+void openStreamMenu(const twitch::Stream& stream, bool withChannel = true);
+
 class StreamCard : public HoldableBox {
 public:
     explicit StreamCard(const twitch::Stream& stream, float width = PAGE_CARD);

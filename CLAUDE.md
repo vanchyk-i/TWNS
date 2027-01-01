@@ -46,7 +46,7 @@ Twitch client for Nintendo Switch homebrew: C++17, a borealis fork (`library/bor
 | Emote pictures, 7TV, badges, GIFs | `src/ui/emotes.*`, `src/ui/emote_catalog.*`, `src/ui/seventv_cosmetics.*` |
 | On-screen keyboard | `src/ui/keyboard/` (`keyboard_pane` is the whole, `key_grid`, `key_layout`, `edit_buffer` (test: `tests/edit_buffer_test.cpp`), `text_field`, `emote_picker` its parts) |
 | Panel beside the keyboard | `src/ui/side_list.*`, `src/ui/search_panel.*`, `src/ui/tag_cloud.*` |
-| Tag filter | `src/core/tag_filter.*`, `src/ui/tag_cloud.*` |
+| Filter of tags and categories | `src/core/tag_filter.*`, `src/ui/tag_cloud.*` |
 | Joy-Con cursor | `src/core/motion_pointer.*` (maths) and `src/core/wrist_lesson.*` («Навчити під руку»; test of both: `tests/motion_pointer_test.cpp`), the lesson's screen `src/ui/wrist_lesson_activity.*`, `src/core/even_motion.*` (drawing it at even times, test: `tests/even_motion_test.cpp`), `src/core/steady_press.*` (still around a press, test: `tests/steady_press_test.cpp`), `src/ui/motion_cursor.*` (sensors, drawing, buttons), `Application::pointAt/scrollAt` (borealis) |
 | Recording of Joy-Con movement | `src/ui/motion_recorder.*` (the steps on the screen), `src/core/motion_record.*` (the file); in short, in the usual log: `src/core/motion_trace.hpp` (test: `tests/motion_trace_test.cpp`) |
 | Letters and signs on pictures of buttons | `src/ui/button_sign.*`; pictures of buttons inside texts ("[ZR]" in the translations): `src/core/button_names.*`, glyphs made by `scripts/font/button_glyphs.py` |

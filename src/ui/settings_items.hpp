@@ -35,7 +35,7 @@ std::vector<SettingItem> features(std::function<void()> changed = nullptr);
 std::vector<SettingItem> account();
 std::vector<SettingItem> about();
 SettingItem motion();
-SettingItem tagFilter();
+SettingItem filter();
 SettingItem sendLogs();
 SettingItem recordMotion();
 /// How the words of the chat over the video are drawn at the dimming chosen now.

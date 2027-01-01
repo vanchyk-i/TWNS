@@ -8,7 +8,6 @@
 #include "ui/pages.hpp"
 #include "ui/portions.hpp"
 #include "ui/sorting.hpp"
-#include "ui/tag_cloud.hpp"
 #include "ui/theme.hpp"
 
 namespace twns {
@@ -32,10 +31,10 @@ public:
         wrap->setFocusable(true);
         wrap->setHideHighlightBackground(true);
         wrap->setHighlightCornerRadius(12);
-        // Held: the tags of this stream, to hide some (the channel has its own button here).
+        // The channel has its own button here.
         wrap->onTapOrHold([this]() {
             if (!current.userLogin.empty()) nav::playLive(current);
-        }, [this]() { showHideTags(current.tags); });
+        }, [this]() { openStreamMenu(current, false); });
         preview = new RemoteImage(534, 300, 10);
         wrap->addView(preview);
         badge = makeBadge(tr("common/live"), theme::live(), 13);

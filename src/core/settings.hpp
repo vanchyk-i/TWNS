@@ -217,6 +217,7 @@ inline const char* KEYBOARD = "keyboard";              // "twns" / "system"
 inline const char* CHAT_RULES_SEEN = "chat_rules_seen";  // {channel login: Unix time when its rules were accepted}
 inline const char* CHAT_HIDE_KEYBOARD = "chat_hide_keyboard";  // bool: the keyboard closes once a message is sent
 inline const char* TAG_FILTER = "tag_filter";          // [string]: streams with these tags are not shown
+inline const char* CATEGORY_FILTER = "category_filter";  // [[id, name]]: these categories and their streams are not shown
 inline const char* KEYBOARD_SIDE = "keyboard_side";    // "right" / "left": where it was last moved to
 inline const char* KEYBOARD_HIDES_VIDEO = "keyboard_hides_video";  // bool: no picture of the stream beside the keyboard
 inline const char* TUTORIAL_SHOWN = "tutorial_shown";   // bool: the tutorial has opened by itself once

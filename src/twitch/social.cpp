@@ -286,7 +286,7 @@ std::vector<Suggestion> suggest(const std::string& typed) {
     const json d = gql::query(
         "search suggestions",
         "query($typed: String!) { searchSuggestions(queryFragment: $typed) { edges { node { text content { "
-        "... on SearchSuggestionChannel { id login profileImageURL(width: 50) user { displayName stream { viewersCount game { displayName } freeformTags { name } } } } "
+        "... on SearchSuggestionChannel { id login profileImageURL(width: 50) user { displayName stream { viewersCount game { id displayName } freeformTags { name } } } } "
         "... on SearchSuggestionCategory { boxArtURL(width: 52, height: 72) game { id displayName viewersCount } } } } } } }",
         {{"typed", typed}});
     std::vector<Suggestion> out;
@@ -311,7 +311,7 @@ std::vector<Suggestion> suggest(const std::string& typed) {
             auto& stream = at(u, "stream");
             std::vector<std::string> tags;
             for (auto& t : at(stream, "freeformTags")) tags.push_back(text(t, "name"));
-            if (tag_filter::hides(tags)) continue;
+            if (tag_filter::hides(tags) || tag_filter::hidesCategory(text(at(stream, "game"), "id"))) continue;
             s.viewers = num(stream, "viewersCount", -1);
             s.game = text(at(stream, "game"), "displayName");
             s.imageUrl = text(content, "profileImageURL");
