@@ -234,7 +234,6 @@
         "error": "The video did not open. Check the connection and press the reload button at the top.",
         "stream_ended": "The stream has ended",
         "video_ended": "The video has ended",
-        "chat": "Chat",
         "quality": "Quality",
         "channel": "Channel",
         "settings": "Options",
@@ -388,6 +387,7 @@
         "chat_width": "Panel width",
         "chat_height": "Panel height",
         "chat_font": "Text size",
+        "chat_font_keyboard": "Text size beside the keyboard",
         "chat_opacity": "Background dimming",
         "chat_text_colour": "Text style",
         "chat_main_text": "Main text",
@@ -728,8 +728,9 @@
         "to_letters": "To letters",
         "to_keys": "To the keys",
         "to_list": "To the list",
-        "other_side": "Other side",
-        "cursor": "Cursor"
+        "other_side": "Side",
+        "cursor": "Cursor",
+        "rewards": "Rewards"
     },
     "sort": {
         "recommended": "Recommended",

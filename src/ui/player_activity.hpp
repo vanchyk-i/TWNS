@@ -127,7 +127,6 @@ private:
     // being answered (folds away under its strip) or emotes for a name being typed; at the
     // bottom the message being answered or the reward's description.
     class SideVideo* sideVideo = nullptr;
-    brls::View* sideFocus = nullptr;
     ChatPanel* threadPanel = nullptr;
     class ThreadStrip* threadStrip = nullptr;
     bool threadFolded = false;
@@ -170,7 +169,6 @@ private:
     void updateRaid();
     void placeRaidBanner();
     void routeRaidBanner(bool shown);
-    void linkSideVideo(brls::View* under);  // where «down» leads from play on the small picture
     void declineRaid();
     void followRaid();
     bool raidExpected() const;

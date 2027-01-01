@@ -24,7 +24,7 @@ SettingItem hwdec(std::function<void()> changed = nullptr);
 std::vector<SettingItem> audio(std::function<void()> changed = nullptr);
 std::vector<SettingItem> chat(std::function<void()> changed = nullptr);
 /// «Розмір шрифту» of one place of the chat, in pixels.
-SettingItem chatFont(const char* key, std::function<void()> changed = nullptr);
+SettingItem chatFont(const char* key, std::function<void()> changed = nullptr, const char* title = "settings/chat_font");
 /// Once: old chat sizes (pixels, named sizes) to the % settings of 0.9.3.
 void migrateChatSettings();
 std::vector<SettingItem> interfaceFonts();

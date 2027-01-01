@@ -20,8 +20,8 @@ class TextField;
 
 /// The on-screen keyboard with its header and text field: 70 % of the screen; what lies
 /// beside it is up to the owner (keyboard.hpp has a ready screen).
-/// Buttons: B back, «+» submit, Y erase, L / R and ZL / ZR the cursor, «−» the other
-/// side of the screen, X the list beside the keyboard.
+/// Buttons: B back, «+» submit, Y erase, the right stick and ZL / ZR the cursor, «−» the other
+/// side of the screen, X the list beside the keyboard or what the owner gives it.
 class KeyboardPane : public brls::Box {
 public:
     static constexpr float WIDTH = 896;
@@ -45,8 +45,8 @@ public:
         std::function<void()> onRewards;  // null: no button for the channel's rewards
         /// Closes what lies over the keys (B and «+» do that first); false: nothing did.
         std::function<bool()> uncover;
-        std::function<void()> onSide;  // X
-        std::string sideName;          // what X goes to, for the button hints ("" = a list)
+        std::function<void()> onSide;           // X
+        std::function<std::string()> sideName;  // what X does now, for the button hints; null: «to the list»
         /// The text or the cursor changed.
         std::function<void(const std::string&)> onChange;
     };
@@ -79,6 +79,9 @@ public:
     /// As if this button had been pressed on the keys to submit; it may be held.
     void submitBy(brls::ControllerButton button);
     brls::View* getDefaultFocus() override;
+    void frame(brls::FrameContext* ctx) override;
+    /// The right stick pushed to a side moves the cursor (not under what lies over the keys).
+    bool stickMovesCursor = true;
 
 private:
     void changed();
@@ -95,9 +98,12 @@ private:
     Options options;
     EditBuffer buffer;
     int shownVersion = -1;
+    void stepByStick();
+    int stickWay = 0;
+    brls::Time stickNext = 0;  // the next step of a stick that is held; 0: not pushed
     /// Up from the keys: the paste button or the cross, whichever is there.
     bool focusAbove(float x);
-    bool focusTop(float x);
+    bool focusCancel();
     void focusBelow(float x);
     bool canPaste() const;
     brls::Box* titleRow;

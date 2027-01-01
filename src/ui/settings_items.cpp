@@ -375,10 +375,10 @@ ChatLine::Tone chatTone(bool grey) {
     return tone;
 }
 
-SettingItem chatFont(const char* key, std::function<void()> changed) {
+SettingItem chatFont(const char* key, std::function<void()> changed, const char* title) {
     std::vector<SettingOption> sizes;
     for (int v = 10; v <= 40; v += 2) sizes.push_back({std::to_string(v), std::to_string(v) + " px"});
-    return asSlider(intChoice(tr("settings/chat_font"), key, 24, sizes, std::move(changed)));
+    return asSlider(intChoice(tr(title), key, 24, sizes, std::move(changed)));
 }
 
 std::vector<SettingItem> chat(std::function<void()> changed) {
@@ -457,6 +457,7 @@ std::vector<SettingItem> chat(std::function<void()> changed) {
                                      {{"0", tr("settings/off")}, {"50", "50"}, {"100", "100"}, {"150", "150"}, {"200", "200"}},
                                      changed)),
                   "chat_history"),
+        chatFont(key::CHAT_FONT_KEYBOARD, changed, "settings/chat_font_keyboard"),
         described(toggle(tr("settings/chat_hide_keyboard"), key::CHAT_HIDE_KEYBOARD, false, nullptr), "chat_hide_keyboard"),
         described(toggle(tr("settings/chat_defer_hidden"), key::CHAT_DEFER_HIDDEN, true, changed), "chat_defer_hidden"),
     };

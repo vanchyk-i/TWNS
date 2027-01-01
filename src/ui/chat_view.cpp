@@ -786,6 +786,7 @@ void ChatPanel::draw(NVGcontext* vg, float x, float y, float width, float height
     if (stickScrolling && historyLines > 0 && Application::getActivitiesStack().back() == getParentActivity()) {
         const auto& state = Application::getControllerState();
         float axis = state.axes[RIGHT_Y];
+        if (bare && std::fabs(state.axes[RIGHT_X]) > std::fabs(axis)) axis = 0;  // the cursor of the keyboard beside
         constexpr float DEAD = 0.2f;
         if (std::fabs(axis) > DEAD) {
             float m = (std::fabs(axis) - DEAD) / (1 - DEAD);

@@ -112,10 +112,9 @@ bool PlayerActivity::raidExpected() const {
     return raid && !leaving && (raidStarted || getCPUTimeUsec() - raidSeenAt < RAID_SILENT);
 }
 
-// Down from play, and from play on the small picture beside the keyboard (X leads there).
+// Down from play. Beside the keyboard the banner is for a finger and the pointer.
 void PlayerActivity::routeRaidBanner(bool shown) {
     View* button = shown ? raidBanner->stayButton() : nullptr;
-    linkSideVideo(button);
     const bool channel = channelName->isFocusable();
     playButton->setCustomNavigationRoute(FocusDirection::DOWN, button ? button : channel ? channelName : nullptr);
     if (channel) channelName->setCustomNavigationRoute(FocusDirection::UP, button ? button : playButton);

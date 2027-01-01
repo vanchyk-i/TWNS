@@ -32,6 +32,7 @@ public:
 
     void showEmotes(bool on);
     bool emotesShown() const { return page == keys::Page::Emotes; }
+    bool rowShown() const { return row.open; }
     /// Closes the row of extra symbols; false if there was none (B).
     bool closeSymbolRow();
     /// The focus comes in from above or below, next to `x` (screen).
