@@ -314,6 +314,7 @@ void evictIfNeeded() {
 }
 
 std::mutex sevenMutex;
+std::atomic<int> lists{0};  // listsVersion()
 std::unordered_map<std::string, std::string> sevenGlobal, sevenChannel;
 std::string sevenGlobalTitle, sevenChannelTitle;  // set names as 7TV calls them
 std::string sevenChannelId;                       // whose list sevenChannel is (or will be)
@@ -804,6 +805,7 @@ void loadOtherGlobalSets(const std::string& globalBody) {
     std::sort(found.begin(), found.end(), [](auto& a, auto& b) { return a.first < b.first; });
     std::lock_guard<std::mutex> lock(sevenMutex);
     sevenExtra = std::move(found);
+    lists++;
 }
 }  // namespace
 
@@ -840,7 +842,6 @@ http::Response getList(const std::string& url) {
 }  // namespace
 
 namespace {
-std::atomic<int> lists{0};
 // Under sevenMutex.
 void takeList(std::unordered_map<std::string, std::string>& list, std::unordered_map<std::string, std::string> map) {
     if (list == map) return;
