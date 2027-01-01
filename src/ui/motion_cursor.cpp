@@ -210,7 +210,7 @@ void useStick(brls::ControllerState* state) {
     bool shown = c.shown();
     if (shown) c.moved = now;  // it chooses what scrolls, so it stays meanwhile
     if (brls::Application::scrollAt(shown ? &at : nullptr, sideways ? by : 0, sideways ? 0 : by)) c.follows = true;
-    else if (!sideways) state->axes[brls::RIGHT_Y] = y;
+    else state->axes[sideways ? brls::RIGHT_X : brls::RIGHT_Y] = push;
 }
 
 // Every frame, before the buttons and touches are handled.

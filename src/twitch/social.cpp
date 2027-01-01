@@ -1,6 +1,7 @@
 #include "twitch/social.hpp"
 
 #include "core/tag_filter.hpp"
+#include "twitch/auth.hpp"
 #include "twitch/gql.hpp"
 #include "twitch/types.hpp"
 
@@ -242,6 +243,36 @@ Rules rules(const std::string& channelLogin) {
     Rules out{text(u, "displayName"), text(u, "profileImageURL"), {}};
     for (auto& line : at(at(u, "chatSettings"), "rules"))
         if (line.is_string() && !line.get<std::string>().empty()) out.lines.push_back(line.get<std::string>());
+    return out;
+}
+
+ChatAccess chatAccess(const std::string& channelLogin) {
+    if (!Auth::twitchApp().loggedIn()) return {};
+    bool partial = false;
+    const json d = gql::query("chat access",
+                              "query($login: String!) { currentUser { login isEmailVerified isPhoneNumberVerified } "
+                              "user(login: $login) { self { banStatus { isPermanent } } chatSettings { accountVerificationOptions { "
+                              "isSubscriberExempt isVIPExempt isModeratorExempt emailVerificationMode phoneVerificationMode } } } }",
+                              {{"login", channelLogin}}, &partial);
+    if (partial) return {};  // a missing "verified" must not stop anyone
+    auto& me = at(d, "currentUser");
+    if (text(me, "login").empty() || text(me, "login") != Auth::instance().session().login) return {};
+    auto yes = [](const json& j, const char* key) {
+        auto& v = at(j, key);
+        return v.is_boolean() && v.get<bool>();
+    };
+    auto& channel = at(d, "user");
+    auto& wants = at(at(channel, "chatSettings"), "accountVerificationOptions");
+    ChatAccess out;
+    out.known = true;
+    out.banned = yes(at(at(channel, "self"), "banStatus"), "isPermanent");
+    out.emailVerified = yes(me, "isEmailVerified");
+    out.phoneVerified = yes(me, "isPhoneNumberVerified");
+    out.needsEmail = text(wants, "emailVerificationMode") == "ALL";
+    out.needsPhone = text(wants, "phoneVerificationMode") == "ALL";
+    out.subscriberExempt = yes(wants, "isSubscriberExempt");
+    out.vipExempt = yes(wants, "isVIPExempt");
+    out.moderatorExempt = yes(wants, "isModeratorExempt");
     return out;
 }
 

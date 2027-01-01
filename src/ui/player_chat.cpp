@@ -40,37 +40,6 @@ constexpr float THREAD_STRIP_H = 52;
 constexpr size_t MESSAGE_MAX = 500, REWARD_TEXT_MAX = 200;
 constexpr size_t EMOTES_OFFERED = 40;
 
-/// Takes the focus for the chat beside the keyboard, so the D-pad scrolls it too.
-class ScrollCatcher : public Box {
-public:
-    /// `on`: X goes on to the picture's buttons, the rest leads back to the keys.
-    ScrollCatcher(std::function<ChatPanel*()> panel, std::function<void()> on, std::function<void(ControllerButton)> back) {
-        registerAction(tr("settings/chat_font"), BUTTON_A, [panel](View*) {
-            panel()->onSettingsRequested();
-            return true;
-        });
-        setFocusable(true);
-        setHideHighlightBackground(true);
-        setHighlightCornerRadius(4);
-        for (auto [button, way] : {std::pair(BUTTON_NAV_UP, 1), {BUTTON_NAV_DOWN, -1}})
-            registerAction("", button, [panel, way = way](View*) {
-                panel()->step(way);
-                return true;
-            }, true, true);
-        registerAction("", BUTTON_X, [on, back](View*) {
-            if (brls::pointerLeads) back(BUTTON_X);
-            else on();
-            return true;
-        }, true);
-        for (auto button : {BUTTON_NAV_LEFT, BUTTON_NAV_RIGHT, BUTTON_B})
-            registerAction("", button, [back, button = button](View*) {
-                back(button);
-                return true;
-            }, true);
-    }
-    View* hitTest(Point) override { return nullptr; }  // fingers go to the messages
-};
-
 class EmotePicture : public View {
 public:
     explicit EmotePicture(std::string url) : url(std::move(url)) {
@@ -152,9 +121,6 @@ public:
         setPositionType(PositionType::ABSOLUTE);
         setWidth(size);
         setHeight(size);
-        setFocusable(true);
-        setHideHighlightBackground(true);
-        setHighlightCornerRadius(size / 2 + 4);
         registerClickAction([press](View*) {
             press();
             return true;
@@ -182,10 +148,11 @@ void addUnder(Box* box, View* view, View* above) {
 }  // namespace
 
 /// The picture beside the keyboard. A tap shows its two buttons for a moment:
-/// play / pause in the middle and «на весь екран» (closes the keyboard) in the corner.
+/// play / pause in the middle and «на весь екран» (closes the keyboard) in the corner. Only for
+/// a finger and the pointer, like all that lies beside the keys but a list.
 class SideVideo : public Box {
 public:
-    SideVideo(std::function<void()> toggle, std::function<void()> whole, std::function<void(ControllerButton)> back) : back(back) {
+    SideVideo(std::function<void()> toggle, std::function<void()> whole) {
         setPositionType(PositionType::ABSOLUTE);
         setPositionTop(0);
         setWidth(SIDE_W);
@@ -217,30 +184,13 @@ public:
         for (View* v : {play, full}) {
             v->setVisibility(Visibility::GONE);
             addView(v);
-            for (auto button : {BUTTON_X, BUTTON_B})
-                v->registerAction("", button, [back, button = button](View*) {
-                    back(button);
-                    return true;
-                }, true);
-            for (auto way : {FocusDirection::UP, FocusDirection::DOWN, FocusDirection::LEFT, FocusDirection::RIGHT})
-                v->setCustomNavigationRoute(way, v == play ? full : play);
         }
         setPointing(Pointing::NOT_POINTED);
         setHideClickAnimation(true);
         addGestureRecognizer(new TapGestureRecognizer(this, [this]() { shownUntil > getCPUTimeUsec() ? hide() : stay(); }));
     }
-    /// A view under the picture's middle that «down» leads to instead of the full screen button.
-    void setUnder(View* view) { play->setCustomNavigationRoute(FocusDirection::DOWN, view ? view : full); }
-    /// From the buttons of the controller: shown with the focus on play.
-    void enter() {
-        stay();
-        Application::giveFocus(play);
-    }
     void frame(FrameContext* ctx) override {
-        Time now = getCPUTimeUsec();
-        // With a controller they stay while they are used; a finger only leaves the focus behind.
-        if (shownUntil && focusInside() && Application::getInputType() == InputType::GAMEPAD) shownUntil = now + SHOWN;
-        if (now >= shownUntil) hide();
+        if (const Time now = getCPUTimeUsec(); now >= shownUntil) hide();
         else Application::requestFrameAt(shownUntil + 1000);
         Box::frame(ctx);
     }
@@ -253,14 +203,11 @@ private:
         for (View* v : {play, full}) v->setVisibility(Visibility::VISIBLE);
         Application::requestFrame();
     }
-    bool focusInside() const { return Application::getCurrentFocus() == play || Application::getCurrentFocus() == full; }
     void hide() {
         shownUntil = 0;
-        if (focusInside()) back(BUTTON_NAV_LEFT);  // a hidden view must not keep it; no button of the keyboard
         for (View* v : {play, full})
             if (v->getVisibility() != Visibility::GONE) v->setVisibility(Visibility::GONE);
     }
-    std::function<void(ControllerButton)> back;  // to the keys
     View *play, *full;
     Time shownUntil = 0;
 };
@@ -268,10 +215,7 @@ private:
 /// «Ланцюжок відповідей». All of the strip folds the replies away and back.
 class ThreadStrip : public Box {
 public:
-    ThreadStrip(std::function<void()> fold, std::function<void()> down, std::function<void(ControllerButton)> back) : Box(Axis::ROW) {
-        setFocusable(true);
-        setHideHighlightBackground(true);
-        setHighlightCornerRadius(4);
+    explicit ThreadStrip(std::function<void()> fold) : Box(Axis::ROW) {
         setAlignItems(AlignItems::CENTER);
         setPadding(0, 52, 0, SIDE_NOTE_PAD);
         setBackgroundColor(theme::panel());
@@ -283,15 +227,6 @@ public:
             return true;
         });
         addGestureRecognizer(new TapGestureRecognizer(this));
-        registerAction("", BUTTON_NAV_DOWN, [down](View*) {
-            down();
-            return true;
-        }, true);
-        for (auto button : {BUTTON_NAV_LEFT, BUTTON_NAV_RIGHT, BUTTON_X, BUTTON_B})
-            registerAction("", button, [back, button = button](View*) {
-                back(button);
-                return true;
-            }, true);
     }
     void draw(NVGcontext* vg, float x, float y, float w, float h, Style style, FrameContext* ctx) override {
         Box::draw(vg, x, y, w, h, style, ctx);
@@ -486,6 +421,7 @@ void PlayerActivity::startChat() {
         fetch<twitch::social::Rules>(
             alive, [login = request.login]() { return twitch::social::rules(login); },
             [this](const twitch::social::Rules& r, const std::string&) { rules = r; });
+    askAccess();
     std::weak_ptr<bool> weak = alive;
     chat->start(request.login, [this, weak](const twitch::ChatMessage& m) {
         brls::sync([this, weak, m]() {
@@ -529,11 +465,11 @@ void PlayerActivity::receive(const twitch::ChatMessage& m) {
         return;
     }
     if (m.kind == Kind::Modes) {
-        chatPanel->setSubscribersOnly(chat->subscribersOnly());
-        if (keyboard) showWriting();
-        return;
+        chatPanel->setSubscribersOnly(chat->modes().subscribers);
+        return showModes();
     }
     if (m.kind == Kind::Removed) return showRemoved(m);
+    if (m.kind == Kind::System && refused(m.notice)) return;
     chatPanel->setCanSend(chat->canSend() && replayVideo.empty());
     if (m.highlighted && !highlightPriceAsked) {  // only a chat that has such messages asks
         highlightPriceAsked = true;
@@ -582,7 +518,8 @@ void PlayerActivity::write(Writing what, bool withEmotes, const std::string& men
     if (!replayVideo.empty()) return;  // a recording's chat has no input
     bool demo = twitch::demo::mockBackground();
     if (!chat->canSend() && !demo) return toast(tr("player/chat_readonly"));
-    if (chat->subscribersOnly() && !what.reward) return toast(tr("player/chat_subs_only_toast"));
+    if (stoppedByBarrier()) return;
+    if (chat->modes().subscribers && !what.reward) return toast(tr("player/chat_subs_only_toast"));
     if (!chat_rules::seen(request.login) && !rules.lines.empty()) {
         std::weak_ptr<bool> weak = alive;
         chat_rules::show(request.login, rules, [this, weak, what, withEmotes, mention]() {
@@ -603,6 +540,39 @@ void PlayerActivity::write(Writing what, bool withEmotes, const std::string& men
     if (!mention.empty()) keyboard->setText(mention + keyboard->text());
     if (withEmotes) keyboard->showEmotes(true);
     showWriting();
+}
+
+// Whether this viewer may write here at all. What Twitch does not tell beforehand (no login for
+// points, or only some viewers are stopped) it tells by refusing a message.
+void PlayerActivity::askAccess() {
+    if (twitch::demo::enabled()) return;
+    fetch<twitch::ChatAccess>(
+        alive, [login = request.login]() { return twitch::social::chatAccess(login); },
+        [this](const twitch::ChatAccess& answer, const std::string&) {
+            access.update(answer);
+        });
+}
+
+// The window says why, at every try, and Twitch is asked again: the next try may pass.
+bool PlayerActivity::stoppedByBarrier() {
+    const auto barrier = access.barrier(chat->standing());
+    if (barrier == twitch::Barrier::None) return false;
+    chat_rules::showBarrier(request.login, rules, barrier);
+    askAccess();
+    return true;
+}
+
+// A notice that this viewer cannot write here; true when a window has told it. Twitch also
+// says it on joining, when nobody has tried to write yet.
+bool PlayerActivity::refused(const std::string& notice) {
+    constexpr Time ANSWER = 10000000;
+    if (notice == "msg_banned") access.refusedBanned = true;
+    else if (notice == "msg_requires_verified_phone_number") access.refusedPhone = true;
+    else if (notice == "msg_verified_email") access.refusedEmail = true;
+    else return false;
+    if (!sentAt || getCPUTimeUsec() - sentAt > ANSWER) return false;
+    sentAt = 0;
+    return Application::getActivitiesStack().back() == this && stoppedByBarrier();
 }
 
 std::string PlayerActivity::writingTitle() const {
@@ -633,9 +603,10 @@ void PlayerActivity::openKeyboard(bool withEmotes) {
         applyLayout();
     };
     options.onSide = [this]() {
-        Application::giveFocus(emoteListShown ? emoteList->getDefaultFocus() : threadStrip ? static_cast<View*>(threadStrip) : sideFocus);
+        if (emoteListShown) Application::giveFocus(emoteList->getDefaultFocus());
+        else openRewards();
     };
-    options.sideName = tr("player/chat");
+    options.sideName = [this]() { return tr(emoteListShown ? "keyboard/to_list" : "keyboard/rewards"); };
     if (request.live && !request.login.empty()) options.onRewards = [this]() { openRewards(); };
     options.uncover = [this]() {
         const bool covered = settingsList != nullptr;
@@ -655,8 +626,7 @@ void PlayerActivity::openKeyboard(bool withEmotes) {
             brls::sync([this, weak]() {
                 if (weak.lock()) closeKeyboard(true);
             });
-        },
-        [this](ControllerButton button) { keyboard->pressedBeside(button); });
+        });
     if (request.live && !rewinding) {
         auto* badge = makeBadge(tr("common/live"), theme::live(), 13);
         badge->setPositionType(PositionType::ABSOLUTE);
@@ -664,11 +634,7 @@ void PlayerActivity::openKeyboard(bool withEmotes) {
         badge->setPositionLeft(10);
         sideVideo->addView(badge);
     }
-    sideFocus = new ScrollCatcher([this]() { return threadPanel && !threadFolded ? threadPanel : chatPanel; },
-                                  [this]() { sideVideo->enter(); },
-                                  [this](ControllerButton button) { keyboard->pressedBeside(button); });
-
-    for (View* v : {static_cast<View*>(sideVideo), sideFocus, static_cast<View*>(keyboard)}) addUnder(root, v, gains);
+    for (View* v : {static_cast<View*>(sideVideo), static_cast<View*>(keyboard)}) addUnder(root, v, gains);
     overlayVisible = false;
     controlsAnim.stop();
     controlsAnim.reset(0);
@@ -696,9 +662,8 @@ void PlayerActivity::closeKeyboard(bool keepText) {
     if (emoteList) root->removeView(emoteList);
     emoteList = nullptr;
     emoteListShown = false;
-    for (View* v : {static_cast<View*>(sideVideo), sideFocus, static_cast<View*>(keyboard)}) root->removeView(v);
+    for (View* v : {static_cast<View*>(sideVideo), static_cast<View*>(keyboard)}) root->removeView(v);
     sideVideo = nullptr;
-    sideFocus = nullptr;
     keyboard = nullptr;
     chatPanel->setBare(false);
     applyLayout();
@@ -731,7 +696,6 @@ void PlayerActivity::layoutKeyboard() {
         threadStrip->setHeight(THREAD_STRIP_H);
         threadStrip->folded = threadFolded;
     }
-    coverSide(sideFocus, side, top);
     if (emoteList) coverSide(emoteList, side);
     if (sideNote) sideNote->setPositionLeft(side);
     for (ChatPanel* p : {chatPanel, threadPanel})
@@ -741,19 +705,24 @@ void PlayerActivity::layoutKeyboard() {
 // The title, the field's hint and the panel beside for what is being written.
 void PlayerActivity::showWriting() {
     if (!keyboard) return;
-    keyboard->focusKeys();  // the strip that has the focus may go away
-    bool closed = !writing.reward && chat->subscribersOnly();
+    keyboard->focusKeys();
     std::function<void()> giveUp;
     if (writing.answers || writing.reward)
         giveUp = [this]() {
             writing = {};
             showWriting();
         };
-    keyboard->setTitle(writingTitle(), closed ? tr("player/chat_subs_only") : "", giveUp);
+    keyboard->setTitle(writingTitle(), giveUp);
+    showModes();
     keyboard->setMaxLength(writingMax());
     showThread();
     showSideNote();
     applyLayout();
+}
+
+// How the chat is limited, in the empty field. A reward's text goes past the modes.
+void PlayerActivity::showModes() {
+    if (keyboard) keyboard->setHint(writing.reward ? "" : chat->modes().caption());
 }
 
 // A reply: everything said around the message, if there is anything, in place of the chat.
@@ -785,10 +754,9 @@ void PlayerActivity::openThread(const std::vector<twitch::ChatMessage>& messages
     threadPanel->setBare(true);
     threadPanel->onMessageHold = chatPanel->onMessageHold;
     for (size_t i = 0; i < messages.size(); i++) threadPanel->add(messages[i], i > 0);
-    threadStrip = new ThreadStrip([this]() { foldThread(); }, [this]() { Application::giveFocus(sideFocus); },
-                                  [this](ControllerButton button) { keyboard->pressedBeside(button); });
-    addUnder(root, threadPanel, sideFocus);
-    addUnder(root, threadStrip, sideFocus);
+    threadStrip = new ThreadStrip([this]() { foldThread(); });
+    addUnder(root, threadPanel, keyboard);
+    addUnder(root, threadStrip, keyboard);
     showSideNote();  // the message is in the thread now
     applyLayout();
 }
@@ -830,7 +798,7 @@ void PlayerActivity::showSideNote() {
             sideNote->addView(about);
         }
     }
-    addUnder(root, sideNote, sideFocus);
+    addUnder(root, sideNote, keyboard);
 }
 
 // `held`: the key was held, so the keyboard does the opposite of what the setting says.
@@ -838,11 +806,13 @@ void PlayerActivity::submitText(const std::string& typed, bool held) {
     std::string text = typed;
     while (!text.empty() && text.back() == ' ') text.pop_back();
     if (text.empty()) return;
+    if (stoppedByBarrier()) return;
     if (writing.reward) return takeReward(text, held);
-    if (chat->subscribersOnly()) return toast(tr("player/chat_subs_only_toast"));
+    if (chat->modes().subscribers) return toast(tr("player/chat_subs_only_toast"));
     const twitch::ChatMessage* answers = writing.answers ? &*writing.answers : nullptr;
     if (!chat->send(text, answers, emoteCatalog ? emoteCatalog->places(text) : std::vector<twitch::ChatEmote>{}))
         return toast(tr("player/chat_readonly"));
+    sentAt = getCPUTimeUsec();
     written(held);
 }
 
@@ -881,6 +851,12 @@ void PlayerActivity::offerEmotes() {
     std::string typed = keyboard->colonName();
     std::vector<EmoteCatalog::Emote> found;
     if (!typed.empty()) found = emoteCatalog->similar(typed, EMOTES_OFFERED);
+    // The rows are made anew, and the list may hide: the focus must not go with them.
+    for (View* v = Application::getCurrentFocus(); v && emoteList; v = v->getParent())
+        if (v == emoteList) {
+            keyboard->focusKeys();
+            break;
+        }
     if (bool was = emoteListShown; was != (emoteListShown = !found.empty()) && emoteList) layoutKeyboard();
     if (!emoteListShown) return;
     if (!emoteList) {
@@ -890,7 +866,7 @@ void PlayerActivity::offerEmotes() {
                 keyboard->pressedBeside(button);
                 return true;
             }, true);
-        addUnder(root, emoteList, sideFocus);
+        addUnder(root, emoteList, keyboard);
         layoutKeyboard();
     }
     emoteList->setTitle(tr("keyboard/emotes_for", typed));
@@ -1064,10 +1040,6 @@ void PlayerActivity::showShare(const std::string& text, std::function<void()> sh
     brls::delay(15100, [this, weak, close, mine = shareBanner]() {
         if (weak.lock() && shareBanner == mine) close();
     });
-}
-
-void PlayerActivity::linkSideVideo(View* under) {
-    if (sideVideo) sideVideo->setUnder(under);
 }
 
 void PlayerActivity::hideShare() {

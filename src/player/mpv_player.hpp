@@ -83,7 +83,7 @@ public:
     /// true: a picture smaller than its area sits on the area's bottom edge (not centred).
     void setAlignBottom(bool bottom);
 
-    double position() const { return playbackTime; }
+    double position() const { return seekWhenLoaded >= 0 ? seekWhenLoaded : playbackTime; }
     /// The picture of the video opened last has not started to move yet.
     bool opening() const { return starting; }
     /// When each step of the last opening was done.
@@ -94,7 +94,10 @@ public:
     const OpeningSteps& openingSteps() const { return steps; }
     /// Where to go on when the same video is opened again: while it is still opening, the
     /// place it was asked to start from.
-    double resumePosition() const { return playbackTime > 0 || opened ? playbackTime : startAt; }
+    double resumePosition() const {
+        if (seekWhenLoaded >= 0) return seekWhenLoaded;
+        return playbackTime > 0 || opened ? playbackTime : startAt;
+    }
     double duration() const { return std::max(totalDuration, recorded); }
     /// How much of a growing recording there is by now, when that is more than mpv has seen.
     void setRecorded(double seconds) { recorded = seconds; }
@@ -155,6 +158,8 @@ private:
     bool stopped = true;
     double playbackTime = 0;
     double startAt = 0;  // the start asked for by the last load()
+    bool fileLoaded = false;      // mpv loses a seek asked for before this
+    double seekWhenLoaded = -1;   // so it waits here, and is the position meanwhile
     double totalDuration = 0;
     double recorded = 0;
     double cacheAhead = 0;

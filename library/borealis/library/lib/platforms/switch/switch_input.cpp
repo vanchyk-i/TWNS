@@ -373,6 +373,13 @@ void SwitchInputManager::sendRumbleInternal(HidVibrationDeviceHandle vibration_d
     hidSendVibrationValues(vibration_device, vibration_values, 2);
 }
 
+bool SwitchInputManager::bothJoyConsAttached()
+{
+    padUpdate(&this->padStateHandheld);
+    const u32 both = HidNpadAttribute_IsLeftConnected | HidNpadAttribute_IsRightConnected;
+    return padStateHandheld.active_handheld && (padGetAttributes(&padStateHandheld) & both) == both;
+}
+
 void SwitchInputManager::sendRumbleRaw(float lowFreq, float highFreq, float lowAmp, float highAmp)
 {
     padUpdate(&this->padStateHandheld);

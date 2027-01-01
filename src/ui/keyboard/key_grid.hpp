@@ -32,6 +32,7 @@ public:
 
     void showEmotes(bool on);
     bool emotesShown() const { return page == keys::Page::Emotes; }
+    bool rowShown() const { return row.open; }
     /// Closes the row of extra symbols; false if there was none (B).
     bool closeSymbolRow();
     /// The focus comes in from above or below, next to `x` (screen).
@@ -66,12 +67,16 @@ private:
         bool moved = false;  // left the first key: no extra symbols any more
         bool capital = false;
         bool ownsRow = false;
+        std::string typed;  // what the press has typed already
     };
     /// The open row of extra symbols.
     struct SymbolRow {
         bool open = false, replaces = false;
+        Place key;  // the one it has risen from
         std::vector<std::string> symbols;
         int selected = 0;
+        float fingerAt = -1;       // where the finger was when the row opened; -1: not known yet
+        bool fingerMoved = false;  // since then
         brls::Rect frame;  // within the grid
     };
     static constexpr int MOUSE = -1, BUTTON_A_PRESS = -2;
@@ -83,12 +88,13 @@ private:
     void dropTouches();
     void release(Press& press);
     void hold(Press& press);
-    void run(Place place, bool capital);
+    void run(Place place, bool capital, bool touched = false);
     void pressShift();
     void typeSymbol(const std::string& text, bool replace);
     void openRow(Press& press, std::vector<std::string> symbols, bool replaces);
     void selectAt(float x);
-    void flash(Place place);
+    int cellAt(float x) const;
+    void flash(Place place, bool touched = false);
     bool capitals() const { return shifted || capsLock; }
 
     void move(int rows, int columns);
@@ -108,6 +114,10 @@ private:
     void drawFace(NVGcontext* vg, float x, float y, const keys::Key& key);
     void drawIcon(NVGcontext* vg, const keys::Key& key, float cx, float cy, NVGcolor color);
     void drawRow(NVGcontext* vg, float x, float y);
+    void drawRisen(NVGcontext* vg, float x, float y, const brls::Rect& top, const keys::Key& key);
+    void drawBubble(NVGcontext* vg, float x, float y, const keys::Key& key, const std::string& sign);
+    void drawGrown(NVGcontext* vg, float x, float y, const keys::Key& key, const std::string& sign);
+    std::string face(const keys::Key& key) const { return capitals() ? keys::upper(key.text) : key.text; }
 
     Actions actions;
     SubmitIcon submitIcon;
@@ -119,6 +129,8 @@ private:
     Place focus{2, 4};    // a middle letter: every key is near
     bool rightStickBefore = false;
     Place flashed;
+    std::string flashedSign;     // what the flashed key has typed
+    bool flashedByTouch = false;
     brls::Time flashUntil = 0;
     bool shifted = false, capsLock = false;
     brls::Time shiftAt = 0;

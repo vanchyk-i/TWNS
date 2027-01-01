@@ -117,11 +117,13 @@ PlayerActivity::~PlayerActivity() {
 void PlayerActivity::updateStickMode() {
     root->setFocusByPlace(!keyboard);  // the keyboard moves the focus itself
     if (keyboard) {
-        // The left stick moves between the keys, the right one scrolls the chat or the
-        // replies beside them, whatever has the focus; the rewards when they are open.
+        // The left stick moves between the keys. The right one scrolls the chat or the replies
+        // beside them and, to the sides, moves the cursor in the text, whatever has the focus;
+        // with the rewards open it is theirs.
         const bool beside = !settingsList;
         chatPanel->stickScrolling = beside;
         if (threadPanel) threadPanel->stickScrolling = beside;
+        keyboard->stickMovesCursor = beside;
         brls::rightStickNavigation = false;
         return;
     }
@@ -588,7 +590,7 @@ void PlayerActivity::registerButtons(View* catcher) {
             closeSettings();
             return true;
         }
-        if (keyboard && brls::pointerLeads) keyboard->pressedBeside(BUTTON_X);
+        if (keyboard) keyboard->pressedBeside(BUTTON_X);
         else chatAction(key::CHAT_BUTTON);
         return true;
     });
@@ -1326,7 +1328,7 @@ void PlayerActivity::bumpOverlayTimer() {
         if (!weak.lock() || token != overlayToken) return;
         auto state = MpvPlayer::instance().state();
         if (settingsList || speedWindow || keyboard || state != MpvPlayer::State::Playing) return;
-        if (motion_cursor::present(POINTER_RESTS)) return bumpOverlayTimer();
+        if (motion_cursor::present(POINTER_RESTS) || static_cast<SeekBar*>(seekBar)->held()) return bumpOverlayTimer();
         hideOverlay();
     });
 }

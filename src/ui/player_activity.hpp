@@ -101,6 +101,12 @@ private:
     bool historyFruitless = false;  // the last search found nothing, only looked further back
     double historyReached = 0;      // back to when (Unix seconds)
     twitch::social::Rules rules;    // of the chat; empty while not known
+    twitch::ChatAccess access;      // whether this viewer may write at all
+    brls::Time sentAt = 0;          // my last message: a refusal soon after it is the answer to it
+    void askAccess();
+    bool stoppedByBarrier();
+    bool refused(const std::string& notice);
+    void showModes();
     /// What the text being written is: an ordinary message, a reply or a reward's text.
     struct Writing {
         std::optional<twitch::ChatMessage> answers;
@@ -127,7 +133,6 @@ private:
     // being answered (folds away under its strip) or emotes for a name being typed; at the
     // bottom the message being answered or the reward's description.
     class SideVideo* sideVideo = nullptr;
-    brls::View* sideFocus = nullptr;
     ChatPanel* threadPanel = nullptr;
     class ThreadStrip* threadStrip = nullptr;
     bool threadFolded = false;
@@ -170,7 +175,6 @@ private:
     void updateRaid();
     void placeRaidBanner();
     void routeRaidBanner(bool shown);
-    void linkSideVideo(brls::View* under);  // where «down» leads from play on the small picture
     void declineRaid();
     void followRaid();
     bool raidExpected() const;

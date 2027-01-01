@@ -516,6 +516,53 @@ private:
     std::function<bool()> on;
 };
 
+/// A finger on the seek bar, from the touch to the release, as one gesture. Two (a tap and a
+/// drag) did not agree: when the bar slid away from under the finger the tap failed, and the
+/// knob stayed where the finger had been. Whatever breaks the gesture off, holds() is false then.
+class SeekTouch : public GestureRecognizer {
+public:
+    SeekTouch(std::function<void(float)> moved, std::function<void()> released)
+        : moved(std::move(moved)), released(std::move(released)) {}
+
+    bool holds() const {
+        return state == GestureState::UNSURE || state == GestureState::START || state == GestureState::STAY;
+    }
+
+    GestureState recognitionLoop(TouchState touch, MouseState mouse, View*, Sound*) override {
+        if (touch.phase == TouchPhase::NONE) {  // a mouse
+            touch.phase = mouse.leftButton;
+            touch.position = mouse.position;
+            touch.fingerId = 0;
+        }
+        if (touch.phase == TouchPhase::START) {
+            if (holds() && touch.fingerId != fingerId) return state;  // a second finger
+            if (MpvPlayer::instance().duration() <= 0) return state = GestureState::FAILED;  // no place to go to yet
+            fingerId = touch.fingerId;
+            startX = touch.position.x;
+            state = GestureState::UNSURE;
+            moved(touch.position.x);
+            return state;
+        }
+        if (!holds() || touch.fingerId != fingerId) return state == GestureState::END ? GestureState::FAILED : state;
+        if (touch.phase == TouchPhase::END) {
+            state = GestureState::END;
+            released();
+            return state;
+        }
+        constexpr float SLIP = 6;  // a finger that stands still trembles by as much
+        if (state == GestureState::START) state = GestureState::STAY;
+        if (state == GestureState::UNSURE && std::fabs(touch.position.x - startX) > SLIP) state = GestureState::START;
+        if (state != GestureState::UNSURE) moved(touch.position.x);
+        return state;
+    }
+
+private:
+    std::function<void(float)> moved;
+    std::function<void()> released;
+    int fingerId = 0;
+    float startX = 0;
+};
+
 class SeekBar : public Box {
 public:
     std::function<void(double)> onSeek;
@@ -535,25 +582,16 @@ public:
                 return true;
             }, true, true);
         }
-        addGestureRecognizer(new PanGestureRecognizer(
-            [this](PanGestureStatus st, Sound*) {
-                if (st.state == GestureState::FAILED || st.state == GestureState::INTERRUPTED) {
-                    dragging = false;
-                    return;
-                }
-                dragging = st.state != GestureState::END;
-                dragAt = at(st.position.x);
-                if (st.state == GestureState::END && onSeek) onSeek(dragAt);
-            },
-            PanAxis::HORIZONTAL));
-        addGestureRecognizer(new TapGestureRecognizer([this](TapGestureStatus st, Sound*) {
-            if (st.state == GestureState::END && onSeek) onSeek(at(st.position.x));
-        }));
+        finger = new SeekTouch([this](float px) { fingerAt = at(px); }, [this]() { if (onSeek) onSeek(fingerAt); });
+        addGestureRecognizer(finger);
     }
+
+    /// A finger holds the knob: nothing may hide the bar meanwhile.
+    bool held() const { return finger->holds(); }
 
     void draw(NVGcontext* vg, float x, float y, float w, float h, Style, FrameContext*) override {
         auto& p = MpvPlayer::instance();
-        double dur = p.duration(), pos = dragging ? dragAt : p.position();
+        double dur = p.duration(), pos = held() ? fingerAt : p.position();
         trackX = x + 8;
         trackW = w - 16;
         nextProgressFrame(pos, dur, trackW);
@@ -567,7 +605,7 @@ public:
         nvgFillColor(vg, a(theme::mediaAccent()));
         nvgFill(vg);
         nvgBeginPath(vg);
-        nvgCircle(vg, trackX + trackW * t, ty, (isFocused() && Application::getInputType() != InputType::TOUCH) || dragging ? 11 : 8);
+        nvgCircle(vg, trackX + trackW * t, ty, (isFocused() && Application::getInputType() != InputType::TOUCH) || held() ? 11 : 8);
         nvgFillColor(vg, a(nvgRGB(255, 255, 255)));
         nvgFill(vg);
         nvgFontSize(vg, scaledFont(16));
@@ -581,8 +619,8 @@ public:
     }
 
 private:
-    bool dragging = false;
-    double dragAt = 0;
+    SeekTouch* finger;  // owned by the view
+    double fingerAt = 0;
     float trackX = 0, trackW = 1;
     double at(float px) const {
         double dur = MpvPlayer::instance().duration();

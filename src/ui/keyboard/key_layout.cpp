@@ -147,7 +147,7 @@ std::vector<std::vector<Key>> rows(Page page, bool emotes) {
     sign(",'’-—");
     bottom.push_back(special(Kind::Space, 0));
     sign(".…·•");
-    sign("?!¿‽‼");
+    sign("?!¿‼");
     bottom.push_back(special(Kind::Submit, unit));
     place(bottom, DIGIT_HEIGHT + GAP + (LETTER_ROWS - 1) * STEP);
     out.push_back(std::move(bottom));

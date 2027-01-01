@@ -57,6 +57,9 @@ struct Rules {
     std::vector<std::string> lines;
 };
 Rules rules(const std::string& channelLogin);
+/// Whether the signed-in viewer may write in the channel's chat at all. Needs the login for
+/// points, of the same account as the chat's; `known` is false without it.
+ChatAccess chatAccess(const std::string& channelLogin);
 /// How many pictures a second the channel's stream really sends; the list of qualities says 60
 /// for 120. 0 while unknown. Blocking.
 double streamFps(const std::string& channelLogin);

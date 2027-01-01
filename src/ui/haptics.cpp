@@ -25,10 +25,14 @@ void pulse() {
     };
     auto* input = pads();
     if (!input) return;
+    float amplitude = AMPLITUDE[level];
+    // On the rails the two Joy-Con shake the whole console, which is felt (and heard) more.
+    if (input->bothJoyConsAttached())
+        amplitude /= std::clamp(s.get<int>(key::ATTACHED_VIBRATION, 20), 10, 20) / 10.0f;
     static uint64_t generation = 0;
     uint64_t mine = ++generation;
     // The lower band an octave down and weak: body without the buzz.
-    input->sendRumbleRaw(hz / 2, hz, AMPLITUDE[level] * 0.25f, AMPLITUDE[level]);
+    input->sendRumbleRaw(hz / 2, hz, amplitude * 0.25f, amplitude);
     brls::delay(ms, [mine, hz]() {
         if (mine != generation) return;  // a newer buzz ends by itself
         if (auto* in = pads()) in->sendRumbleRaw(hz / 2, hz, 0.0f, 0.0f);

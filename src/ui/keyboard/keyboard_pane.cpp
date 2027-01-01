@@ -14,7 +14,8 @@ namespace twns {
 
 using namespace brls;
 
-/// A round touch button in the header (each has a controller button: B, «−»).
+/// A round button in the header, for a finger and the pointer: each has a controller button (B,
+/// «−», X), so the arrows never come here.
 class HeaderButton : public Box {
 public:
     static constexpr float SIZE = 52;
@@ -42,26 +43,19 @@ private:
     Icon icon;
 };
 
-/// The channel's rewards, as the button beside the chat's field. No button of the
-/// controller is left for it, so the arrows reach it.
+/// The channel's rewards, as the button beside the chat's field.
 class RewardsButton : public HeaderButton {
 public:
     explicit RewardsButton(std::function<void()> open)
-        : HeaderButton([](NVGcontext*, float, float, NVGcolor) {}, open) {
+        : HeaderButton([](NVGcontext*, float, float, NVGcolor) {}, std::move(open)) {
         constexpr float PICTURE = 34;
         setJustifyContent(JustifyContent::CENTER);
         setAlignItems(AlignItems::CENTER);
-        setFocusable(true);
-        setHideHighlightBackground(true);
         auto* picture = new Image();
         picture->setImageFromRes("icons/rewards.png");
         picture->setWidth(PICTURE);
         picture->setHeight(PICTURE);
         addView(picture);
-        registerClickAction([open](View*) {
-            open();
-            return true;
-        });
     }
     void draw(NVGcontext* vg, float x, float y, float w, float h, Style style, FrameContext* ctx) override {
         HeaderButton::draw(vg, x, y, w, h, style, ctx);
@@ -152,20 +146,6 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
     if (options.onRewards) {
         rewardsButton = new RewardsButton([this]() { options.onRewards(); });
         addView(rewardsButton);
-        for (auto button : {BUTTON_NAV_DOWN, BUTTON_NAV_LEFT, BUTTON_NAV_RIGHT, BUTTON_NAV_UP})
-            rewardsButton->registerAction("", button, [this, button](View* v) {
-                const float middle = v->getX() + HeaderButton::SIZE / 2;
-                const bool toTitle = button == (mirrored ? BUTTON_NAV_RIGHT : BUTTON_NAV_LEFT);
-                if (button == BUTTON_NAV_UP) {
-                    if (keys->emotesShown()) picker->enter(false, middle);
-                    else keys->enter(false, middle);
-                } else if (toTitle && cancel->getVisibility() == Visibility::VISIBLE) {
-                    Application::giveFocus(cancel);
-                } else {
-                    focusBelow(middle);
-                }
-                return true;
-            }, true, false, SOUND_FOCUS_CHANGE);
     }
     titleRow = new Box(Axis::ROW);
     titleRow->setAlignItems(AlignItems::CENTER);
@@ -183,9 +163,8 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
     });
     cancel->setVisibility(Visibility::GONE);
     for (auto button : {BUTTON_NAV_DOWN, BUTTON_NAV_LEFT, BUTTON_NAV_RIGHT})
-        cancel->registerAction("", button, [this, button](View* v) {
-            if (rewardsButton && button == (mirrored ? BUTTON_NAV_LEFT : BUTTON_NAV_RIGHT)) Application::giveFocus(rewardsButton);
-            else focusBelow(v->getX() + CANCEL / 2);
+        cancel->registerAction("", button, [this](View* v) {
+            focusBelow(v->getX() + CANCEL / 2);
             return true;
         }, true, false, SOUND_FOCUS_CHANGE);
     titleRow->addView(cancel);
@@ -212,7 +191,7 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
             pasteButton->registerAction("", button, [this, button](View* v) {
                 float middle = v->getX() + PASTE_W / 2;
                 if (button == BUTTON_NAV_UP) {
-                    if (focusTop(middle)) return true;
+                    if (focusCancel()) return true;
                     if (keys->emotesShown()) picker->enter(false, middle);
                     else keys->enter(false, middle);
                 } else {
@@ -264,17 +243,11 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
     }
     addView(keys);  // last: its row of extra symbols lies over everything
 
-    // With a pointing Joy-Con L and R do nothing here.
-    auto unlessPointing = [](std::function<void()> run) {
-        return [run = std::move(run)]() {
-            if (!brls::pointerLeads) run();
-        };
-    };
-    auto action = [this](ControllerButton button, std::function<void()> run, bool repeat = false) {
+    auto action = [this](ControllerButton button, std::function<void()> run) {
         registerAction("", button, [run](View*) {
             run();
             return true;
-        }, true, repeat);
+        }, true);
     };
     action(BUTTON_B, [this]() {
         if (!uncovered()) goBack();
@@ -283,8 +256,6 @@ KeyboardPane::KeyboardPane(Options o) : options(std::move(o)), buffer(options.ma
         if (!uncovered()) keys->holdSubmit(BUTTON_START);
     });
     action(BUTTON_Y, [this]() { keys->holdErase(BUTTON_Y); });
-    action(BUTTON_LB, unlessPointing([this]() { buffer.step(-1), changed(); }), true);
-    action(BUTTON_RB, unlessPointing([this]() { buffer.step(1), changed(); }), true);
     action(BUTTON_LT, [this]() { buffer.home(), changed(); });
     action(BUTTON_RT, [this]() { buffer.end(), changed(); });
     action(BUTTON_BACK, [this]() {
@@ -305,8 +276,10 @@ KeyboardPane::~KeyboardPane() {
     brls::Logger::info("keyboard: closed");
 }
 
-// The right stick scrolls the chat beside the keys; there is room only for a short label.
-static std::vector<hint_strip::Hint> withStick(std::vector<hint_strip::Hint> hints) {
+// The right stick: to the sides the cursor in the text, up and down what lies beside the keys;
+// there is room only for a short label.
+static std::vector<hint_strip::Hint> withStick(std::vector<hint_strip::Hint> hints, bool movesCursor) {
+    if (movesCursor) hints.push_back({"stick lr", tr("keyboard/cursor")});
     for (auto& h : hint_strip::stickHints()) hints.push_back({h.letter, h.letter == "stick ud" ? tr("hints/scroll") : h.label});
     return hints;
 }
@@ -318,18 +291,10 @@ std::vector<hint_strip::Hint> KeyboardPane::buttonHints() const {
                                                                                 : "keyboard/add");
     std::string back = tr(keys->emotesShown() ? "keyboard/to_letters" : "keyboard/close");
     // With a pointing Joy-Con the others do nothing here.
-    if (brls::pointerLeads) return withStick({{"+", submit}, {"X", tr("keyboard/space")}, {"Y", tr("keyboard/backspace")}, {"B", back}});
-    bool here = false;
-    for (View* v = Application::getCurrentFocus(); v && !here; v = v->getParent()) here = v == this;
-    if (!here) {
-        std::vector<hint_strip::Hint> hints = {{"X", tr("keyboard/to_keys")}};
-        if (View* focus = Application::getCurrentFocus())
-            for (const auto& action : focus->getActions())  // the chat's text size
-                if (action->getButton() == BUTTON_A && !action->getHintText().empty()) hints.push_back({"A", action->getHintText()});
-        return withStick(hints);
-    }
-    return withStick({{"+", submit}, {"Y", tr("keyboard/backspace")}, {"B", back}, {"L", tr("keyboard/cursor"), "R"},
-            {"X", options.sideName.empty() ? tr("keyboard/to_list") : options.sideName}, {joycon::MINUS, tr("keyboard/other_side")}});
+    if (brls::pointerLeads) return withStick({{"+", submit}, {"X", tr("keyboard/space")}, {"Y", tr("keyboard/backspace")}, {"B", back}}, stickSteps());
+    if (!holdsFocus()) return withStick({{"X", tr("keyboard/to_keys")}}, stickSteps());
+    return withStick({{"+", submit}, {"Y", tr("keyboard/backspace")}, {"B", back}, {"X", options.sideName ? options.sideName() : tr("keyboard/to_list")},
+                      {joycon::MINUS, tr("keyboard/other_side")}}, stickSteps());
 }
 
 EditBuffer::Lookup KeyboardPane::lookup() const {
@@ -433,21 +398,51 @@ void KeyboardPane::completeColon(const EmoteCatalog::Emote& emote) {
 
 bool KeyboardPane::canPaste() const { return pasteButton && !clipboardText().empty(); }
 
+void KeyboardPane::frame(FrameContext* ctx) {
+    stepByStick();
+    Box::frame(ctx);
+}
+
+bool KeyboardPane::holdsFocus() const {
+    for (View* v = Application::getCurrentFocus(); v; v = v->getParent())
+        if (v == this) return true;
+    return false;
+}
+
+// Not while the stick moves the focus, nor from a list beside the keys.
+bool KeyboardPane::stickSteps() const {
+    return stickMovesCursor && !brls::rightStickNavigation && (brls::pointerLeads || holdsFocus());
+}
+
+// The right stick pushed to a side moves the cursor: once at the push, then on and on.
+void KeyboardPane::stepByStick() {
+    constexpr float PUSH = 0.5f;
+    constexpr Time FIRST = 350000, NEXT = 70000;
+    const auto& state = Application::getControllerState();
+    const float x = state.axes[RIGHT_X];
+    const int way = std::fabs(x) < PUSH || std::fabs(x) < std::fabs(state.axes[RIGHT_Y]) ? 0 : x < 0 ? -1 : 1;
+    const Time now = getCPUTimeUsec();
+    if (way != stickWay) stickNext = 0;
+    stickWay = way;
+    if (!way || now < stickNext) return;
+    if (!stickSteps() || keys->rowShown() || Application::getActivitiesStack().back() != getParentActivity()) return;
+    stickNext = now + (stickNext ? NEXT : FIRST);
+    buffer.step(way);
+    changed();
+}
+
 bool KeyboardPane::focusAbove(float x) {
     if (canPaste() && x >= pasteButton->getX() - PASTE_W) {
         Application::giveFocus(pasteButton);
         return true;
     }
-    return focusTop(x);
+    return focusCancel();
 }
 
-// In the header: the cross after the title or the rewards, the nearer one.
-bool KeyboardPane::focusTop(float x) {
-    View* to = cancel->getVisibility() == Visibility::VISIBLE ? cancel : nullptr;
-    auto away = [x](View* v) { return std::fabs(v->getX() + v->getWidth() / 2 - x); };
-    if (rewardsButton && (!to || away(rewardsButton) < away(to))) to = rewardsButton;
-    if (to) Application::giveFocus(to);
-    return to != nullptr;
+bool KeyboardPane::focusCancel() {
+    if (cancel->getVisibility() != Visibility::VISIBLE) return false;
+    Application::giveFocus(cancel);
+    return true;
 }
 
 void KeyboardPane::focusBelow(float x) {
@@ -473,11 +468,15 @@ void KeyboardPane::setMirrored(bool on) {
     titleRow->setJustifyContent(on ? JustifyContent::FLEX_END : JustifyContent::FLEX_START);
 }
 
-void KeyboardPane::setTitle(const std::string& text, const std::string& hint, std::function<void()> giveUp) {
+void KeyboardPane::setTitle(const std::string& text, std::function<void()> giveUp) {
     title->setText(text);
     onCancel = std::move(giveUp);
     if (!onCancel && Application::getCurrentFocus() == cancel) focusKeys();
     cancel->setVisibility(onCancel ? Visibility::VISIBLE : Visibility::GONE);
+    Application::requestFrame();
+}
+
+void KeyboardPane::setHint(const std::string& hint) {
     field->setHint(hint);
     Application::requestFrame();
 }

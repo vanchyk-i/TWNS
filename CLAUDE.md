@@ -26,7 +26,7 @@ Twitch client for Nintendo Switch homebrew: C++17, a borealis fork (`library/bor
 | Twitch's internal API client | `src/twitch/gql.*` |
 | Chat history, replies, person data, rules, live search, following a channel | `src/twitch/social.*` |
 | Channel points and rewards | `src/twitch/points.*`, `src/ui/rewards_view.*` |
-| Chat connection | `src/twitch/chat.*`; redeemed rewards and raids (Hermes): `src/twitch/chat_rewards_feed.cpp` |
+| Chat connection | `src/twitch/chat.*`; Twitch's notices in our words: `src/twitch/chat_notice.hpp`, who may not write at all: `src/twitch/chat_access.hpp` (test of both: `tests/chat_notice_test.cpp`), its window: `src/ui/chat_rules.*`; redeemed rewards and raids (Hermes): `src/twitch/chat_rewards_feed.cpp` |
 | Following a raid | `src/ui/player_raid.cpp`, the event: `src/twitch/raid.hpp` (test: `tests/raid_test.cpp`) |
 | Stream addresses and qualities | `src/twitch/playback.*` |
 | mpv, sound filters | `src/player/mpv_player.*` |
