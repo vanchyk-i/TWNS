@@ -51,6 +51,13 @@ private:
     static constexpr int STAR = 0, NAME = 1;  // the parts of a group's strip
 
     void show(EmoteCatalog::Source source);
+    void refresh();
+    /// A row by what it shows, so that it is found again after the lists change.
+    struct Mark {
+        std::string group, emote;  // the emote's name; empty: the group's strip
+    };
+    Mark markOf(int row, int column) const;
+    bool find(const Mark& mark, int& row, int& column) const;
     void layoutRows();
     void toggle(int group);
     void star(int group);
@@ -83,6 +90,7 @@ private:
     std::vector<Row> rows;
     float contentHeight = 0;
     int shownLists = -1;  // emotes::listsVersion() when they were last taken
+    bool stale = false;   // the catalog has changed since
     float scroll = 0, scrollTo = 0;
     bool gliding = false;     // towards scrollTo, after the focus
     float speed = 0;          // px/s after a flick

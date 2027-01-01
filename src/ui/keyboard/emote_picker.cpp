@@ -132,7 +132,9 @@ void EmotePicker::close() {
 void EmotePicker::open() {
     catalog->load();
     catalog->onChanged = [this](Source source) {
-        if (source == SOURCES[currentTab] || SOURCES[currentTab] == Source::Favourites) show(SOURCES[currentTab]);
+        if (source != SOURCES[currentTab] && SOURCES[currentTab] != Source::Favourites) return;
+        stale = true;
+        Application::requestFrame();
     };
     focusedRow = TABS;
     focusedColumn = currentTab;
@@ -142,6 +144,7 @@ void EmotePicker::open() {
 
 void EmotePicker::show(Source source) {
     shownLists = emotes::listsVersion();
+    stale = false;
     groups = catalog->groups(source);
     // The channel's own emotes are one group: no strip over them.
     if (groups.size() == 1 && source == Source::Channel) groups[0].title.clear();
@@ -150,6 +153,55 @@ void EmotePicker::show(Source source) {
     auto place = [&starred](const EmoteCatalog::Group& g) { return std::find(starred.begin(), starred.end(), keyOf(g.title)) - starred.begin(); };
     std::stable_sort(groups.begin(), groups.end(), [&place](const auto& a, const auto& b) { return place(a) < place(b); });
     layoutRows();
+}
+
+EmotePicker::Mark EmotePicker::markOf(int row, int column) const {
+    const Emote* emote = emoteAt(row, column);
+    return {groupKey(rows[row].group), emote ? emote->name : std::string()};
+}
+
+bool EmotePicker::find(const Mark& mark, int& row, int& column) const {
+    for (int r = 0; r < (int)rows.size(); r++) {
+        if (rows[r].title != mark.emote.empty() || groupKey(rows[r].group) != mark.group) continue;
+        if (rows[r].title) return row = r, true;
+        for (int c = 0; c < (int)rows[r].count; c++)
+            if (emoteAt(r, c)->name == mark.emote) return row = r, column = c, true;
+    }
+    return false;
+}
+
+// The lists have changed by themselves: the focus stays on its emote, and the emotes stay
+// where they are on the screen.
+void EmotePicker::refresh() {
+    const int first = firstVisibleRow();
+    const float before = scroll, beforeTo = scrollTo;
+    const bool inList = focusedRow != TABS && focusedRow < (int)rows.size();
+    Mark focus, top;
+    float focusY = 0, topY = 0;
+    bool focusSeen = false;
+    if (inList) {
+        focus = markOf(focusedRow, focusedColumn);
+        focusY = rows[focusedRow].y;
+        focusSeen = focusY + CELL > scroll && focusY < scroll + listHeight();
+    }
+    const bool scrolled = scroll > 0 && first >= 0 && first < (int)rows.size();
+    if (scrolled) {
+        top = markOf(first, 0);
+        topY = rows[first].y;
+    }
+    show(SOURCES[currentTab]);
+    int row = 0, column = 0;
+    float moved = 0;
+    if (scrolled && find(top, row, column)) moved = rows[row].y - topY;
+    column = focusedColumn;
+    if (inList && find(focus, row, column)) {
+        focusedRow = row;
+        focusedColumn = column;
+        if (focusSeen) moved = rows[row].y - focusY;
+    }
+    scroll = before + moved;
+    scrollTo = beforeTo + moved;
+    clampScroll();
 }
 
 std::string EmotePicker::groupKey(int group) const { return keyOf(groups[group].title); }
@@ -378,7 +430,9 @@ void EmotePicker::frame(FrameContext* ctx) {
     followPress(now);
     // 7TV has come or changed; the Twitch lists tell it themselves (onChanged).
     const Source shown = SOURCES[currentTab];
-    if (shownLists != emotes::listsVersion() && (shown == Source::SevenTv || shown == Source::Favourites)) show(shown);
+    if (shownLists != emotes::listsVersion() && (shown == Source::SevenTv || shown == Source::Favourites)) stale = true;
+    // Not under a finger or a held A: letting go would pick another emote.
+    if (stale && !touching && !pressedAt) refresh();
     View::frame(ctx);
 }
 
