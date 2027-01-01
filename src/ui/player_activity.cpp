@@ -981,6 +981,7 @@ void PlayerActivity::applyLayout() {
     }
 
     bool beside = show && !overlayMode && !keyboard;
+    MpvPlayer::instance().setHidden(keyboard && keyboardHidesVideo());
     if (keyboard) {
         layoutKeyboard();
         left = keyboardOnLeft();

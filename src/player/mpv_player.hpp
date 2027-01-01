@@ -82,6 +82,9 @@ public:
     void setSideMargins(float left, float right, float bottom = 0, float top = 0);
     /// true: a picture smaller than its area sits on the area's bottom edge (not centred).
     void setAlignBottom(bool bottom);
+    /// Nobody sees the picture, the sound plays on: pictures are taken from mpv on time but not
+    /// drawn, and those that no other picture needs are not decoded. It is back at once.
+    void setHidden(bool hidden);
 
     double position() const { return seekWhenLoaded >= 0 ? seekWhenLoaded : playbackTime; }
     /// The picture of the video opened last has not started to move yet.
@@ -189,8 +192,13 @@ private:
     void thinNormal();
     void noticeFps(double told);
     void chooseFrames(const std::string& filter, bool sparing);
+    void skipUnneeded();
+    void passFrame();
     std::string thinFilter;    // mpv's video filters as last set
     bool decodesLess = false;
+    std::atomic<bool> hidden{false};  // also read by mpv's thread
+    std::atomic<bool> passAsked{false};
+    bool skipsUnneeded = false;  // as last told to mpv: decodesLess or hidden
     void watchSpeed();
     void noticeLag(double lag);
     void speedReport();

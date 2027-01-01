@@ -643,7 +643,7 @@ void PlayerActivity::openKeyboard(bool withEmotes) {
         badge->setPositionLeft(10);
         sideVideo->addView(badge);
     }
-    // The hidden picture is still drawn there: under this, and this under the chat.
+    // In the picture's place while it is hidden, under the chat.
     sideBlank = new Box();
     sideBlank->setPositionType(PositionType::ABSOLUTE);
     sideBlank->setPositionTop(0);
