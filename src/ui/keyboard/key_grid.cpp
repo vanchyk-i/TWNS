@@ -362,10 +362,16 @@ void KeyGrid::openRow(Press& press, std::vector<std::string> symbols, bool repla
     press.ownsRow = true;
     row.open = true;
     row.replaces = replaces;
-    row.selected = 0;
+    float w = symbols.size() * keys::STEP - keys::GAP + ROW_PAD * 2, h = keys::KEY_HEIGHT + ROW_PAD * 2;
+    const float middle = k.x + k.w / 2;
+    row.frame = Rect(std::clamp(middle - keys::KEY_HEIGHT / 2 - ROW_PAD, 0.0f, keys::WIDTH - w), k.y - h - 2, w, h);
+    // The first symbol, the one typed when the finger does not move, stands over the key, also
+    // where the edge of the keyboard has pushed the row aside.
+    row.selected = std::clamp(cellAt(middle), 0, (int)symbols.size() - 1);
+    std::rotate(symbols.begin(), symbols.begin() + 1, symbols.begin() + row.selected + 1);
     row.symbols = std::move(symbols);
-    float w = row.symbols.size() * keys::STEP - keys::GAP + ROW_PAD * 2, h = keys::KEY_HEIGHT + ROW_PAD * 2;
-    row.frame = Rect(std::clamp(k.x + k.w / 2 - keys::KEY_HEIGHT / 2 - ROW_PAD, 0.0f, keys::WIDTH - w), k.y - h - 2, w, h);
+    row.fingerAt = -1;
+    row.fingerMoved = false;
 }
 
 bool KeyGrid::closeSymbolRow() {
@@ -375,10 +381,16 @@ bool KeyGrid::closeSymbolRow() {
     return was;
 }
 
+int KeyGrid::cellAt(float x) const { return (int)std::floor((x - row.frame.getMinX() - ROW_PAD) / keys::STEP); }
+
+// A finger that stays where it opened the row keeps the first symbol, whichever cell it is under.
 void KeyGrid::selectAt(float x) {
+    constexpr float STILL = 12;
     if (!row.open) return;
-    int i = (int)std::floor((x - row.frame.getMinX() - ROW_PAD) / keys::STEP);
-    row.selected = std::clamp(i, 0, (int)row.symbols.size() - 1);
+    if (row.fingerAt < 0) row.fingerAt = x;
+    if (std::fabs(x - row.fingerAt) < STILL && !row.fingerMoved) return;
+    row.fingerMoved = true;
+    row.selected = std::clamp(cellAt(x), 0, (int)row.symbols.size() - 1);
 }
 
 void KeyGrid::startErasing(std::function<bool()> held) {

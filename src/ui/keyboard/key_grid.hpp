@@ -72,6 +72,8 @@ private:
         bool open = false, replaces = false;
         std::vector<std::string> symbols;
         int selected = 0;
+        float fingerAt = -1;       // where the finger was when the row opened; -1: not known yet
+        bool fingerMoved = false;  // since then
         brls::Rect frame;  // within the grid
     };
     static constexpr int MOUSE = -1, BUTTON_A_PRESS = -2;
@@ -88,6 +90,7 @@ private:
     void typeSymbol(const std::string& text, bool replace);
     void openRow(Press& press, std::vector<std::string> symbols, bool replaces);
     void selectAt(float x);
+    int cellAt(float x) const;
     void flash(Place place);
     bool capitals() const { return shifted || capsLock; }
 
