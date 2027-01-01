@@ -716,6 +716,7 @@ void PlayerActivity::onContentAvailable() {
             return true;
         }
         if (!request.live || rewinding) return false;
+        if (PlayCenter::fetching) return !openingOverPicture;  // being opened already, or the old picture goes on till then
         reconnectLive();
         return true;
     };
@@ -741,6 +742,8 @@ void PlayerActivity::onContentAvailable() {
 
 void PlayerActivity::loadPlaylist(bool reload) {
     retryWaiting = 0;
+    ++liveOpening;  // one that waits for its piece gives way to this
+    openingOverPicture = false;
     if (!reload) {
         status->setVisibility(Visibility::GONE);
         PlayCenter::fetching = true;
@@ -758,7 +761,7 @@ void PlayerActivity::loadPlaylist(bool reload) {
         },
         [this, reload, asked](const twitch::playback::Playlist& p, const std::string& error) {
             brls::Logger::info("playback: list of qualities after {} ms", (getCPUTimeUsec() - asked) / 1000);
-            if (!reload) PlayCenter::fetching = false;
+            PlayCenter::fetching = false;
             if (!error.empty()) {
                 PlayCenter::reloadPhase = 0;
                 if (error == "offline" && raidExpected()) {  // over before Twitch told to go
@@ -773,12 +776,14 @@ void PlayerActivity::loadPlaylist(bool reload) {
                 return;
             }
             if (pausedMeanwhile()) return;
+            if (request.live && rewinding && !reload) return;  // the recording was opened meanwhile
             playlist = p;
             playlistAtUs = getCPUTimeUsec();
             if (firstOpening.asked && !firstOpening.listed) firstOpening.listed = playlistAtUs;
             const int index = wantedVariant();
             if (!reload) {
-                playVariant(index, loadCount > 0);  // a recording goes on from its place
+                if (request.live) openLive(index);
+                else playVariant(index, loadCount > 0);  // a recording goes on from its place
                 return;
             }
             // The piece playback starts on goes into memory first, then one
@@ -787,13 +792,13 @@ void PlayerActivity::loadPlaylist(bool reload) {
             bool lowLatency = st.get<bool>(key::LOW_LATENCY, true);
             int fromEnd = lowLatency ? 2 : std::clamp(st.get<int>(key::LIVE_DELAY, 2), 1, 5);
             std::weak_ptr<bool> weak = alive;
-            int loads = loadCount;
-            low_latency::warm(playlist.variants[index].url, lowLatency, fromEnd, [this, weak, index, loads]() {
-                brls::sync([this, weak, index, loads]() {
+            const int loads = loadCount, opening = ++liveOpening;
+            low_latency::warm(playlist.variants[index].url, lowLatency, fromEnd, [this, weak, index, loads, opening]() {
+                brls::sync([this, weak, index, loads, opening]() {
                     if (!weak.lock()) return;
                     // Meanwhile something else opened a video (rewind, quality, a retry):
                     // that one stays.
-                    if (loads != loadCount || rewinding || PlayCenter::reloadPhase != 1) {
+                    if (loads != loadCount || opening != liveOpening || rewinding || PlayCenter::reloadPhase != 1) {
                         brls::Logger::info("live: reopening dropped (another video opened meanwhile)");
                         if (PlayCenter::reloadPhase == 1) PlayCenter::reloadPhase = 0;
                         return;
@@ -805,6 +810,34 @@ void PlayerActivity::loadPlaylist(bool reload) {
                 });
             });
         });
+}
+
+// With low latency every opening waits for a new piece to begin, as the reload button does. Opened
+// at once it starts where the piece being recorded began, up to 2 s ago, and stays that far behind.
+// What was on the screen plays on meanwhile.
+void PlayerActivity::openLive(int index) {
+    constexpr long WAIT_MS = 2500;  // then it opens as it is: an answer may never come, a piece may last 4 s
+    if (index < 0 || index >= (int)playlist.variants.size()) return;
+    if (!Settings::instance().get<bool>(key::LOW_LATENCY, true)) return playVariant(index, false);
+    retryWaiting = 0;
+    variant = index;
+    PlayCenter::fetching = true;  // the spinner, until playVariant()
+    openingOverPicture = MpvPlayer::instance().state() == MpvPlayer::State::Playing;
+    updateOverlayExtras();
+    const Time began = getCPUTimeUsec();
+    auto open = [this, weak = std::weak_ptr<bool>(alive), opening = ++liveOpening, loads = loadCount, began]() {
+        if (!weak.lock() || opening != liveOpening) return;  // opened already, or something newer is being opened
+        ++liveOpening;
+        if (loads != loadCount || rewinding || leaving) return;
+        if (openingOverPicture && MpvPlayer::instance().paused()) {  // paused meanwhile: it stays so until play
+            PlayCenter::fetching = false;
+            return updateOverlayExtras();
+        }
+        brls::Logger::info("live: waited {} ms for the next piece", (getCPUTimeUsec() - began) / 1000);
+        playVariant(wantedVariant(), false);  // asked again: the console may have been docked meanwhile
+    };
+    low_latency::warm(playlist.variants[index].url, true, 2, [open]() { brls::sync(open); });
+    brls::delay(WAIT_MS, open);
 }
 
 std::string PlayerActivity::wantedQuality() const {
@@ -842,6 +875,8 @@ void PlayerActivity::switchVariant(int index) {
     if (rewinding) {
         variant = index;
         loadVod(MpvPlayer::instance().resumePosition());  // the recording plays from a rewritten list
+    } else if (request.live) {
+        openLive(index);
     } else {
         playVariant(index, true);
     }
@@ -1566,6 +1601,7 @@ void PlayerActivity::updateStatsPanel() {
 double PlayerActivity::currentDelay() {
     if (!request.live || rewinding) return -1;
     auto& p = MpvPlayer::instance();
+    if (!p.playsLive()) return -1;  // the recording still plays while the live stream is being opened
     double start = low_latency::startTime();
     if (start <= 0 || p.state() != MpvPlayer::State::Playing) return -1;
     // By Twitch's clock only: the console clock is ~1 s off, and a
@@ -1763,7 +1799,7 @@ void PlayerActivity::reconnectLive() {
     keepFloor = false;
     if (variant >= 0 && variant < (int)playlist.variants.size() && getCPUTimeUsec() - playlistAtUs < 300000000LL) {
         brls::Logger::info("live: reconnect to the same quality address");
-        playVariant(variant, false);
+        openLive(variant);
     } else {
         loadPlaylist();
     }

@@ -59,6 +59,10 @@ private:
     /// reload: the same live stream again: the old picture plays on while the
     /// new address and its first piece load, and the round button stays as it is.
     void loadPlaylist(bool reload = false);
+    /// The live stream in this quality, with as little delay as can be.
+    void openLive(int index);
+    int liveOpening = 0;  // number of the opening that waits for its piece
+    bool openingOverPicture = false;  // while it waits, what played before plays on
     void playVariant(int index, bool keepPosition);
     /// Another quality of what plays now, from the same place.
     void switchVariant(int index);
